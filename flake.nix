@@ -35,6 +35,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Compilation du workspace Cargo (crates/) avec Nix
+    crane.url = "github:ipetkov/crane";
+
     zen-browser = {
       url = "github:0xc000022070/zen-browser-flake";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -49,6 +52,11 @@
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
       helpers = import ./lib inputs;
+      # crane suit nixpkgs-unstable (il demande une version plus récente que la stable)
+      rust = import ./nix/rust.nix {
+        inherit inputs;
+        pkgs = inputs.nixpkgs-unstable.legacyPackages.${system};
+      };
 
       # Une machine = un dossier hosts/<nom>/ avec settings.nix (généré par install.sh :
       # rôles, matériel, fonctionnalités), hardware.nix et default.nix (réglages propres).
@@ -69,6 +77,13 @@
       nixosModules.default = import ./modules inputs;
 
       nixosConfigurations = nixpkgs.lib.genAttrs helpers.hostNames mkHost;
+
+      packages.${system} = rust.packages;
+
+      # `nix flake check` : évalue toutes les machines et teste le workspace Rust
+      checks.${system} = rust.checks;
+
+      devShells.${system}.default = rust.devShell;
 
       formatter.${system} = pkgs.nixfmt-tree;
     };
