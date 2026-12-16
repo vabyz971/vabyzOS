@@ -1,7 +1,8 @@
-{ pkgs, ... }:
+{ pkgs, lib, osConfig, ... }:
 {
   programs.ghostty = {
-    enable = true;
+    # Terminal graphique : seulement sur les machines avec écran
+    enable = lib.elem "desktop" osConfig.vabyz.roles;
     package = pkgs.ghostty;
     settings = {
       # 1. On retire "theme" et on pointe vers le fichier généré par Noctalia.

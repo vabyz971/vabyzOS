@@ -21,7 +21,7 @@
 
   # Matériel (modules/hardware/)
   cpu = "intel";
-  gpu = "none";
+  gpu = "intel";
 
   # Fonctionnalités en plus de celles des rôles (modules/features/)
   features = [

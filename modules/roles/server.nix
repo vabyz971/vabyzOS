@@ -5,10 +5,10 @@
     vabyz.features.ssh.enable = lib.mkDefault true;
 
     # Pas d'interface graphique ni de mise en veille
-    systemd.sleep.extraConfig = ''
-      AllowSuspend=no
-      AllowHibernation=no
-    '';
+    systemd.sleep.settings.Sleep = {
+      AllowSuspend = "no";
+      AllowHibernation = "no";
+    };
 
     networking.firewall.enable = true;
   };
