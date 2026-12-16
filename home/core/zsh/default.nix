@@ -40,6 +40,8 @@
       vupdate = "nh os switch ~/vabyzOS#${settings.hostname}";
       vgens = "nh os info";
       vcheck = "nix flake check";
+      # VM de test de la machine « vm » (mot de passe : test), disque dans ~/.cache/vabyzos
+      vvm = "mkdir -p $HOME/.cache/vabyzos && NIX_DISK_IMAGE=$HOME/.cache/vabyzos/vm.qcow2 nix run ~/vabyzOS#nixosConfigurations.vm.config.system.build.vm";
       vboot = "nh os boot ~/vabyzOS#${settings.hostname}";
       vtest = "nh os test ~/vabyzOS#${settings.hostname}";
       vgc = "nix store gc";
@@ -50,6 +52,7 @@
       echo '# vhelp : Affiche cette liste'
       echo '# vgc : Garbage collect du store Nix'
       echo '# vcheck : Valide le flake'
+      echo '# vvm : Lance la VM de test (mot de passe : test)'
       echo '# vboot : Applique au prochain démarrage'
       echo '# vgens : Liste les générations du système'
       echo '# vtest : Applique sans créer de génération'

@@ -7,5 +7,6 @@
     ./users.nix
     ./pkgs.nix
     ./cachix.nix
+    ./vm-test.nix
   ];
 }

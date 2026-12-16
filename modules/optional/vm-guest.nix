@@ -10,6 +10,8 @@
   virtualisation.hypervGuest.enable =
     pkgs.stdenv.hostPlatform.isx86 || pkgs.stdenv.hostPlatform.isAarch64;
   services.xe-guest-utilities.enable = pkgs.stdenv.hostPlatform.isx86;
+  # xe-daemon échoue hors de Xen (KVM, VMware...) : ne le lancer que sous Xen
+  systemd.services.xe-daemon.unitConfig.ConditionVirtualization = "xen";
   # The VirtualBox guest additions rely on an out-of-tree kernel module
   # which lags behind kernel releases, potentially causing broken builds.
   virtualisation.virtualbox.guest.enable = false;
