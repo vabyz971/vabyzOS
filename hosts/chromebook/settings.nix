@@ -1,4 +1,4 @@
-# Réglages de la machine « chromebook » — généré par install.sh, modifiable à la main.
+# Réglages de la machine « chromebook » (portable 2, Chromebook Intel) — généré par install.sh, modifiable à la main.
 # Valeurs par défaut et description des champs : lib/default.nix (defaultSettings).
 {
   hostName = "chromebook-vabyz";
@@ -11,19 +11,21 @@
   keyboardLayout = "fr,us";
   keyboardOptions = "grp:alt_shift_toggle";
 
-  isLaptop = true;
   passwordMode = "sops";
 
-  # Modules de modules/optional/
-  modules = [
-    "zen-browser"
-    "fonts"
-    "gnome-app"
+  # Rôles (modules/roles/) : desktop, laptop, server, homelab
+  roles = [
+    "desktop"
+    "laptop"
+  ];
+
+  # Matériel (modules/hardware/)
+  cpu = "intel";
+  gpu = "none";
+
+  # Fonctionnalités en plus de celles des rôles (modules/features/)
+  features = [
     "yazi"
-    "pkgs-store"
-    "noctalia"
-    "noctalia-greeter"
-    "niri"
     "blip"
     "ssh"
   ];

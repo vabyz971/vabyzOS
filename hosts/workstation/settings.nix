@@ -1,4 +1,4 @@
-# Réglages de la machine « workstation » — généré par install.sh, modifiable à la main.
+# Réglages de la machine « workstation » (Poste principal (PC fixe)) — généré par install.sh, modifiable à la main.
 # Valeurs par défaut et description des champs : lib/default.nix (defaultSettings).
 {
   hostName = "workstation-vabyz";
@@ -11,28 +11,28 @@
   keyboardLayout = "fr,us";
   keyboardOptions = "grp:alt_shift_toggle";
 
-  isLaptop = false;
   passwordMode = "sops";
 
-  # Modules de modules/optional/
-  modules = [
-    "nvidia"
+  # Rôles (modules/roles/) : desktop, laptop, server, homelab
+  roles = [
+    "desktop"
+  ];
+
+  # Matériel (modules/hardware/)
+  cpu = "amd";
+  gpu = "nvidia";
+
+  # Fonctionnalités en plus de celles des rôles (modules/features/)
+  features = [
     "zen-kernel"
     "appimage"
     "vivaldi"
-    "zen-browser"
     "development"
     "docker"
-    "fonts"
     "game"
-    "gnome-app"
     "nautilus"
-    "pkgs-store"
     "qemu"
     "openrgb"
-    "noctalia"
-    "noctalia-greeter"
-    "niri"
     "blip"
   ];
 

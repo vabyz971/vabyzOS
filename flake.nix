@@ -44,48 +44,30 @@
   };
 
   outputs =
-    {
-      nixpkgs,
-      nixpkgs-unstable,
-      ...
-    }@inputs:
+    { self, nixpkgs, ... }@inputs:
     let
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
-
-      # import (et non legacyPackages) pour que allowUnfree s'applique aussi à unstable
-      pkgs-unstable = import nixpkgs-unstable {
-        inherit system;
-        config.allowUnfree = true;
-      };
       helpers = import ./lib inputs;
 
-      # Une machine = un dossier hosts/<nom>/ avec settings.nix (généré par install.sh),
-      # hardware.nix et default.nix (réglages propres à la machine).
+      # Une machine = un dossier hosts/<nom>/ avec settings.nix (généré par install.sh :
+      # rôles, matériel, fonctionnalités), hardware.nix et default.nix (réglages propres).
       mkHost =
         hostname:
-        let
-          settings = helpers.hostSettings hostname;
-        in
         nixpkgs.lib.nixosSystem {
-          specialArgs = {
-            inherit
-              inputs
-              pkgs-unstable
-              helpers
-              settings
-              ;
-          };
           modules = [
             { nixpkgs.hostPlatform = system; }
+            self.nixosModules.default
+            (helpers.settingsModule (helpers.hostSettings hostname))
             ./hosts/${hostname}
             ./hosts/${hostname}/hardware.nix
-            helpers.core
-          ]
-          ++ helpers.mods settings.modules;
+          ];
         };
     in
     {
+      # Tout vabyzOS en un module : options vabyz.* (rôles, matériel, fonctionnalités)
+      nixosModules.default = import ./modules inputs;
+
       nixosConfigurations = nixpkgs.lib.genAttrs helpers.hostNames mkHost;
 
       formatter.${system} = pkgs.nixfmt-tree;

@@ -2,7 +2,7 @@
   pkgs,
   lib,
   config,
-  settings,
+  osConfig,
   ...
 }:
 {
@@ -36,12 +36,12 @@
       vupgrade = "
       cd ~/vabyzOS/
       nix flake update
-      nh os switch .#${settings.hostname}";
-      vupdate = "nh os switch ~/vabyzOS#${settings.hostname}";
+      nh os switch .#${osConfig.vabyz.host.name}";
+      vupdate = "nh os switch ~/vabyzOS#${osConfig.vabyz.host.name}";
       vgens = "nh os info";
       vcheck = "nix flake check";
-      vboot = "nh os boot ~/vabyzOS#${settings.hostname}";
-      vtest = "nh os test ~/vabyzOS#${settings.hostname}";
+      vboot = "nh os boot ~/vabyzOS#${osConfig.vabyz.host.name}";
+      vtest = "nh os test ~/vabyzOS#${osConfig.vabyz.host.name}";
       vgc = "nix store gc";
       vhelp = "
       echo '## Liste les commandes disponibles ##'

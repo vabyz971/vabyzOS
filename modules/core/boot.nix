@@ -1,8 +1,7 @@
-{
-  pkgs,
-  settings,
-  ...
-}:
+{ config, ... }:
+let
+  cfg = config.vabyz;
+in
 {
 
   # ======= Bootloader =======
@@ -11,14 +10,14 @@
 
   # ======= Kernel =======
   # Pas de boot.kernelPackages ici : NixOS utilise son défaut (pkgs.linuxPackages).
-  # Machines voulant le kernel Zen : ajouter "zen-kernel" à leurs helpers.mods
+  # Machines voulant le kernel Zen : activer vabyz.features."zen-kernel"
   # (cf. modules/optional/zen-kernel.nix, actuellement workstation seule).
 
   # ======= Time Zone =======
-  time.timeZone = settings.timezone;
+  time.timeZone = cfg.timezone;
 
   # Select internationalisation properties.
-  i18n.defaultLocale = settings.locale;
+  i18n.defaultLocale = cfg.locale;
 
   services = {
 
@@ -29,8 +28,8 @@
     fstrim.enable = true;
 
     xserver.xkb = {
-      layout = settings.keyboardLayout;
-      options = settings.keyboardOptions;
+      layout = cfg.keyboard.layout;
+      options = cfg.keyboard.options;
     };
   };
 
@@ -46,7 +45,7 @@
   # Update system
   system.autoUpgrade = {
     enable = true;
-    flake = "github:vabyz971/vabyzOS#${settings.hostname}";
+    flake = "github:vabyz971/vabyzOS#${cfg.host.name}";
     flags = [
       "-L"
       "--update-input"
