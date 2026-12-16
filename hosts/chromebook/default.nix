@@ -1,16 +1,16 @@
 # https://github.com/mkellyxp/nixbook/blob/main/chromebook.nix
 
 {
-  inputs,
+  config,
   pkgs,
   lib,
-  settings,
   ...
 }:
 let
   # Dossiers personnels stockés sur la carte SD (le reste du home reste sur l'eMMC, plus rapide)
-  home = "/home/${settings.username}";
-  sdHome = "/mnt/sd/${settings.username}";
+  user = config.vabyz.user.name;
+  home = "/home/${user}";
+  sdHome = "/mnt/sd/${user}";
   sdDirs = [
     "Documents"
     "Downloads"
@@ -37,8 +37,6 @@ let
     };
 in
 {
-  imports = [ inputs.disko.nixosModules.disko ];
-
   # Allègement 64 Go : pas de nautilus (yazi), pas de fwupd.
   programs.niri.useNautilus = lib.mkForce false;
   services.fwupd.enable = lib.mkForce false;
@@ -75,14 +73,14 @@ in
   # Crée les dossiers sur la carte avec les bons droits
   systemd.tmpfiles.settings."10-sd-home" = {
     ${sdHome}.d = {
-      user = settings.username;
+      inherit user;
       group = "users";
       mode = "0700";
     };
   }
   // lib.genAttrs (map (dir: "${sdHome}/${dir}") sdDirs) (_: {
     d = {
-      user = settings.username;
+      inherit user;
       group = "users";
       mode = "0755";
     };
@@ -104,7 +102,6 @@ in
   # Paramètre spécifique a l'hosts
 
   hardware.firmware = [ pkgs.sof-firmware ];
-  networking.networkmanager.wifi.powersave = true;
 
   # Pour exécuter le script utilitaire du micrologiciel MrChromebox
   programs.nix-ld = {

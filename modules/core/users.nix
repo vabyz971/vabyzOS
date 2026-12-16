@@ -2,17 +2,26 @@
   pkgs,
   lib,
   inputs,
-  settings,
-  helpers,
   config,
   ...
 }:
 
 let
+  user = config.vabyz.user;
+
+  # Modules home-manager : home/core/ pour tous, home/optional/<nom>(.nix) à la carte.
+  homeCore = ../../home/core;
+  homeMod =
+    name:
+    if builtins.pathExists ../../home/optional/${name}.nix then
+      ../../home/optional/${name}.nix
+    else
+      ../../home/optional/${name};
+
   userRegistry = {
-    # Utilisateur principal (défini dans hosts/<nom>/settings.nix)
-    ${settings.username} = {
-      description = settings.username;
+    # Utilisateur principal (vabyz.user, rempli depuis hosts/<nom>/settings.nix)
+    ${user.name} = {
+      inherit (user) description;
       extraGroups = [
         "wheel"
         "networkmanager"
@@ -24,10 +33,7 @@ let
       ];
       isNormalUser = true;
       shell = pkgs.zsh;
-      homeModules = [
-        helpers.homeCore
-      ]
-      ++ helpers.homeMods settings.homeModules;
+      homeModules = [ homeCore ] ++ map homeMod user.homeModules;
     };
 
     # Exemple d'un deuxième utilisateur
@@ -36,13 +42,11 @@ let
     #   extraGroups = [ "wheel" "networkmanager" "video" ];
     #   isNormalUser = true;
     #   shell = pkgs.zsh;
-    #   homeModules = [ helpers.homeCore ];
+    #   homeModules = [ homeCore ];
     # };
   };
 in
 {
-  imports = [ inputs.home-manager.nixosModules.home-manager ];
-
   users.mutableUsers = false;
 
   # Génération dynamique des utilisateurs NixOS
@@ -56,7 +60,7 @@ in
 
     # sops : secret chiffré du dépôt / local : fichier écrit par install.sh (hors git)
     hashedPasswordFile =
-      if settings.passwordMode == "sops" then
+      if user.passwordMode == "sops" then
         config.sops.secrets."secret/users/${username}".path
       else
         "/var/lib/vabyzos/password.hash";
@@ -66,11 +70,8 @@ in
   home-manager = {
     useGlobalPkgs = true;
     useUserPackages = true;
-    extraSpecialArgs = {
-      inherit inputs;
-      inherit settings;
-      inherit helpers;
-    };
+    # Les modules home lisent les réglages de la machine via osConfig.vabyz.*
+    extraSpecialArgs = { inherit inputs; };
 
     users = lib.mapAttrs (username: userConfig: {
       imports = userConfig.homeModules;

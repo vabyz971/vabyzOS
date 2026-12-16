@@ -1,4 +1,4 @@
-# Réglages de la machine « vm » — généré par install.sh, modifiable à la main.
+# Réglages de la machine « vm » (Machine virtuelle de test) — généré par install.sh, modifiable à la main.
 # Valeurs par défaut et description des champs : lib/default.nix (defaultSettings).
 {
   hostName = "vm-vabyz";
@@ -11,21 +11,22 @@
   keyboardLayout = "fr,us";
   keyboardOptions = "grp:alt_shift_toggle";
 
-  isLaptop = false;
   passwordMode = "sops";
 
-  # Modules de modules/optional/
-  modules = [
+  # Rôles (modules/roles/) : desktop, laptop, server, homelab
+  roles = [
+    "desktop"
+  ];
+
+  # Matériel (modules/hardware/)
+  cpu = "other";
+  gpu = "none";
+
+  # Fonctionnalités en plus de celles des rôles (modules/features/)
+  features = [
     "appimage"
-    "pkgs-store"
     "vivaldi"
-    "zen-browser"
-    "fonts"
-    "gnome-app"
     "nautilus"
-    "noctalia"
-    "noctalia-greeter"
-    "niri"
     "vm-guest"
   ];
 

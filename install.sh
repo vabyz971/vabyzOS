@@ -15,11 +15,20 @@ export NIX_CONFIG="experimental-features = nix-command flakes"
 SOPS_KEY="/var/lib/sops-nix/key.txt"
 LOCAL_HASH="/var/lib/vabyzos/password.hash"
 
-# Préréglages de modules (modules/optional/) proposés pour une nouvelle machine
-PRESET_workstation="zen-kernel appimage vivaldi zen-browser development docker fonts game gnome-app nautilus pkgs-store qemu noctalia noctalia-greeter niri blip"
-PRESET_laptop="zen-browser fonts gnome-app yazi pkgs-store noctalia noctalia-greeter niri blip"
-PRESET_vm="appimage pkgs-store vivaldi zen-browser fonts gnome-app nautilus noctalia noctalia-greeter niri vm-guest"
-PRESET_minimal="fonts noctalia noctalia-greeter niri"
+# Préréglages proposés pour une nouvelle machine : rôles (modules/roles/) et
+# fonctionnalités en plus de celles des rôles (modules/features/).
+# Le rôle desktop apporte déjà : fonts gnome-app pkgs-store zen-browser noctalia noctalia-greeter niri.
+ROLES_workstation="desktop"
+PRESET_workstation="zen-kernel appimage vivaldi development docker game nautilus qemu blip"
+ROLES_laptop="desktop laptop"
+PRESET_laptop="yazi blip"
+ROLES_server="server"
+PRESET_server=""
+ROLES_vm="desktop"
+PRESET_vm="appimage vivaldi nautilus vm-guest"
+ROLES_minimal="desktop"
+PRESET_minimal=""
+ALL_ROLES="desktop laptop server homelab"
 
 # ==================== Outils ====================
 
@@ -101,17 +110,26 @@ detect_hardware() {
     DETECT_VIRT=$(systemd-detect-virt 2>/dev/null || true)
     [ "$DETECT_VIRT" = "none" ] && DETECT_VIRT=""
 
-    # Carte graphique NVIDIA (vendor 0x10de, classe 0x03xxxx = affichage)
-    DETECT_NVIDIA=false
-    local dev
-    for dev in /sys/bus/pci/devices/*; do
-        if [ "$(cat "$dev/vendor" 2>/dev/null)" = "0x10de" ] &&
-            [[ "$(cat "$dev/class" 2>/dev/null)" == 0x03* ]]; then
-            DETECT_NVIDIA=true
-        fi
-    done
+    # Processeur
+    DETECT_CPU=other
+    grep -q AuthenticAMD /proc/cpuinfo 2>/dev/null && DETECT_CPU=amd
+    grep -q GenuineIntel /proc/cpuinfo 2>/dev/null && DETECT_CPU=intel
 
-    info "Portable : $DETECT_LAPTOP · VM : ${DETECT_VIRT:-non} · NVIDIA : $DETECT_NVIDIA"
+    # Carte graphique (classe PCI 0x03xxxx = affichage). NVIDIA l'emporte sur l'intégré.
+    DETECT_GPU=none
+    local dev vendor
+    for dev in /sys/bus/pci/devices/*; do
+        [[ "$(cat "$dev/class" 2>/dev/null)" == 0x03* ]] || continue
+        vendor=$(cat "$dev/vendor" 2>/dev/null)
+        case $vendor in
+            0x10de) DETECT_GPU=nvidia ;;
+            0x1002) [ "$DETECT_GPU" = nvidia ] || DETECT_GPU=amd ;;
+            0x8086) [ "$DETECT_GPU" = none ] && DETECT_GPU=intel ;;
+        esac
+    done
+    [ -n "$DETECT_VIRT" ] && DETECT_GPU=none
+
+    info "Portable : $DETECT_LAPTOP · VM : ${DETECT_VIRT:-non} · CPU : $DETECT_CPU · GPU : $DETECT_GPU"
 }
 
 # ==================== Choix de la machine ====================
@@ -157,9 +175,11 @@ load_defaults() {
         S_TZ=$(get timezone)
         S_KB=$(get keyboardLayout)
         S_KBOPT=$(get keyboardOptions)
-        S_LAPTOP=$(get isLaptop)
+        S_ROLES=$(getl roles)
+        S_CPU=$(get cpu)
+        S_GPU=$(get gpu)
         S_PASSMODE=$(get passwordMode)
-        S_MODULES=$(getl modules)
+        S_MODULES=$(getl features)
         S_HOMEMODULES=$(getl homeModules)
     else
         S_HOSTNAME="${HOST}-vabyz"
@@ -171,7 +191,8 @@ load_defaults() {
         S_TZ=$(timedatectl show -p Timezone --value 2>/dev/null || echo "America/Toronto")
         S_KB="fr,us"
         S_KBOPT="grp:alt_shift_toggle"
-        S_LAPTOP=$DETECT_LAPTOP
+        S_CPU=$DETECT_CPU
+        S_GPU=$DETECT_GPU
         S_PASSMODE=""
         S_HOMEMODULES=""
 
@@ -179,12 +200,10 @@ load_defaults() {
         [ "$DETECT_LAPTOP" = true ] && default_preset="laptop"
         [ -n "$DETECT_VIRT" ] && default_preset="vm"
         preset=$(gum choose --header "Préréglage de départ (modifiable ensuite)" \
-            --selected "$default_preset" workstation laptop vm minimal) || exit 1
-        local var="PRESET_$preset"
+            --selected "$default_preset" workstation laptop server vm minimal) || exit 1
+        local var="PRESET_$preset" rvar="ROLES_$preset"
         S_MODULES=${!var}
-        if [ "$DETECT_NVIDIA" = true ] && [ -z "$DETECT_VIRT" ]; then
-            S_MODULES="nvidia $S_MODULES"
-        fi
+        S_ROLES=${!rvar}
     fi
 }
 
@@ -207,12 +226,18 @@ ask_identity() {
         gum confirm "Continuer avec « $S_USER » ?" --default=false || exit 0
     fi
 
-    if gum confirm "Est-ce un portable ? (désactive power-profiles-daemon)" \
-        --affirmative Oui --negative Non --default="$([ "$S_LAPTOP" = true ] && echo true || echo false)"; then
-        S_LAPTOP=true
-    else
-        S_LAPTOP=false
-    fi
+    step "Rôles et matériel"
+    local r args=()
+    for r in $S_ROLES; do args+=("--selected=$r"); done
+    # shellcheck disable=SC2086  # découpage voulu de la liste
+    S_ROLES=$(printf '%s\n' $ALL_ROLES |
+        gum choose --no-limit --ordered --header "Rôles (laptop demande desktop, homelab demande server)" "${args[@]}" |
+        tr '\n' ' ') || exit 1
+    S_ROLES=${S_ROLES% }
+    in_list laptop "$S_ROLES" && ! in_list desktop "$S_ROLES" && S_ROLES="desktop $S_ROLES"
+    in_list homelab "$S_ROLES" && ! in_list server "$S_ROLES" && S_ROLES="server $S_ROLES"
+    S_CPU=$(gum choose --header "Processeur" --selected "${S_CPU:-other}" amd intel other) || exit 1
+    S_GPU=$(gum choose --header "Carte graphique" --selected "${S_GPU:-none}" nvidia amd intel none) || exit 1
 }
 
 # choose_modules <dossier> <sélection actuelle> → modules choisis (séparés par des espaces)
@@ -221,6 +246,7 @@ choose_modules() {
     local -a labels=() selected=()
     for f in "$dir"/*; do
         name=$(basename "$f" .nix)
+        [ "$name" = default ] && continue
         [ -d "$f" ] && f="$f/default.nix"
         [ -f "$f" ] || continue
         desc=$(sed -n 's/^# desc: //p' "$f" | head -1 | tr ',' ';')
@@ -240,16 +266,16 @@ choose_modules() {
 
 ask_modules() {
     step "Modules système"
-    S_MODULES=$(choose_modules modules/optional "$S_MODULES" \
-        "Modules système (espace = cocher, entrée = valider)") || exit 1
+    S_MODULES=$(choose_modules modules/features "$S_MODULES" \
+        "Fonctionnalités en plus des rôles (espace = cocher, entrée = valider)") || exit 1
     info "Système : ${S_MODULES:-aucun}"
 
     # Pré-sélection des modules home selon les modules système
     if [ "$IS_NEW" = true ]; then
         local m
-        for m in niri noctalia nautilus; do
-            in_list "$m" "$S_MODULES" && S_HOMEMODULES+=" $m"
-        done
+        # Le rôle desktop apporte niri et noctalia
+        in_list desktop "$S_ROLES" && S_HOMEMODULES+=" niri noctalia"
+        in_list nautilus "$S_MODULES" && S_HOMEMODULES+=" nautilus"
         in_list qemu "$S_MODULES" && S_HOMEMODULES+=" virtmanager"
     fi
     step "Modules home-manager"
@@ -357,11 +383,19 @@ write_settings() {
   keyboardLayout = "$S_KB";
   keyboardOptions = "$S_KBOPT";
 
-  isLaptop = $S_LAPTOP;
   passwordMode = "$S_PASSMODE";
 
-  # Modules de modules/optional/
-  modules = [
+  # Rôles (modules/roles/) : desktop, laptop, server, homelab
+  roles = [
+$(nix_list "$S_ROLES")
+  ];
+
+  # Matériel (modules/hardware/)
+  cpu = "$S_CPU";
+  gpu = "$S_GPU";
+
+  # Fonctionnalités en plus de celles des rôles (modules/features/)
+  features = [
 $(nix_list "$S_MODULES")
   ];
 
@@ -374,7 +408,7 @@ EOF
 
     if [ ! -f "hosts/$HOST/default.nix" ]; then
         cat >"hosts/$HOST/default.nix" <<EOF
-# Réglages propres à « $HOST » (les modules sont choisis dans settings.nix)
+# Réglages propres à « $HOST » (rôles et fonctionnalités sont choisis dans settings.nix)
 { ... }:
 {
 }
@@ -407,9 +441,10 @@ show_summary() {
         "Git          : $S_GITNAME <$S_GITMAIL>" \
         "Langue/TZ    : $S_LOCALE · $S_TZ" \
         "Clavier      : $S_KB ($S_KBOPT)" \
-        "Portable     : $S_LAPTOP" \
+        "Rôles        : $S_ROLES" \
+        "Matériel     : CPU $S_CPU · GPU $S_GPU" \
         "Mot de passe : $S_PASSMODE" \
-        "Système      : $S_MODULES" \
+        "Fonctions    : ${S_MODULES:-(celles des rôles)}" \
         "Home         : $S_HOMEMODULES"
     gum confirm "Écrire cette configuration ?" || { info "Annulé, rien n'a été modifié."; exit 0; }
 }

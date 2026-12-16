@@ -1,0 +1,22 @@
+# Vérifie à chaque push et pull request que toutes les machines du parc
+# s'évaluent et que le workspace Rust compile, passe clippy et ses tests.
+name: Vérification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  flake-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      # Évalue nixosConfigurations.* (workstation, laptop, chromebook, server, vm)
+      # et construit checks.* (cargo test, clippy, fmt)
+      - name: nix flake check
+        run: nix flake check -L
+      - name: Format Nix
+        run: nix fmt -- --ci

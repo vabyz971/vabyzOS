@@ -60,36 +60,71 @@ L'environnement s'articule autour du **compositeur Wayland Niri** avec le shell 
 
 ```
 vabyzOS/
-├── flake.nix          # Point d'entrée principal (Flakes)
-├── lib/               # Helpers d'import + réglages par défaut (defaultSettings)
+├── flake.nix          # Point d'entrée : nixosModules.default, nixosConfigurations, checks
+├── lib/               # Lecture de hosts/<nom>/settings.nix → options vabyz.*
+├── modules/           # Le module NixOS vabyzOS (toutes les options sous vabyz.*)
+│   ├── default.nix    #   module racine (importe les modules tiers une seule fois)
+│   ├── options.nix    #   vabyz.user, vabyz.locale, vabyz.keyboard, vabyz.roles…
+│   ├── core/          #   socle commun à toutes les machines
+│   ├── roles/         #   desktop, laptop, server, homelab
+│   ├── hardware/      #   vabyz.hardware.cpu / gpu (microcode, NVIDIA, PRIME)
+│   └── features/      #   une fonctionnalité = vabyz.features.<nom>.enable
 ├── hosts/             # Une machine = un dossier (détecté automatiquement par le flake)
-│   │                  #   settings.nix : utilisateur, langue, modules… (généré par install.sh)
+│   │                  #   settings.nix : rôles, matériel, fonctionnalités… (généré par install.sh)
 │   │                  #   hardware.nix : matériel · default.nix : réglages propres à la machine
-│   ├── workstation/   # Poste principal (Nvidia, gaming, dev)
-│   ├── vm/            # Machine virtuelle (QEMU/Hyper-V/VMware)
-│   └── chromebook/    # Chromebook (disko, audio SOF, firmware)
-├── modules/            # Modules NixOS réutilisables
-│   ├── core/           # Socle commun à tous les hosts
-│   └── optional/        # Modules activés à la carte par host
-├── home/                # Configuration Home Manager
-│   ├── core/            # Shell, git, éditeur, terminal
-│   └── optional/         # Niri, Noctalia, virt-manager…
-├── secrets/             # Secrets chiffrés (SOPS, jamais en clair)
-├── ssh-keys/            # Clés SSH publiques autorisées par le module ssh (une par poste)
-└── install.sh           # Script d'installation automatisé
+│   ├── workstation/   # PC fixe (AMD + NVIDIA)
+│   ├── laptop/        # Portable 1 (AMD + NVIDIA)
+│   ├── chromebook/    # Portable 2 (Chromebook Intel)
+│   ├── server/        # Homelab (Intel, sans écran)
+│   └── vm/            # Machine virtuelle de test
+├── home/              # Configuration Home Manager (lit les réglages via osConfig.vabyz)
+├── crates/            # Workspace Cargo : briques Rust du système (vabyz-core…)
+├── nix/rust.nix       # Compilation du workspace avec crane
+├── secrets/           # Secrets chiffrés (SOPS, jamais en clair)
+├── ssh-keys/          # Clés SSH publiques autorisées par le module ssh (une par poste)
+└── install.sh         # Script d'installation automatisé
+```
+
+### Rôles et fonctionnalités
+
+Une machine se décrit par ses **rôles** ; chaque rôle active un ensemble de fonctionnalités par défaut, et `settings.nix` en ajoute d'autres.
+
+| Rôle | Ce qu'il apporte |
+|---|---|
+| `desktop` | Compositeur (Niri pour l'instant, Hyprland disponible via `vabyz.desktop.compositor`), Noctalia et son écran de connexion, polices, son PipeWire, Bluetooth, Zen, Flatpak |
+| `laptop` | Économie d'énergie Wi-Fi ; suppose `desktop` |
+| `server` | SSH par clé, pare-feu, pas de mise en veille |
+| `homelab` | Surveillance SMART des disques ; accueillera Headscale et le contrôleur du parc (jalon 2) ; suppose `server` |
+
+Le matériel se déclare avec `cpu` (`amd`, `intel`) et `gpu` (`nvidia`, `amd`, `intel`, `none`) : `gpu = "nvidia"` active le pilote NVIDIA tout seul.
+
+Le flake expose aussi `nixosModules.default` : un autre flake peut importer vabyzOS et régler directement les options `vabyz.*`.
+
+### Rust et applications
+
+Le workspace Cargo (`crates/`) ne contient que les briques du système : types partagés (`vabyz-core`), puis les daemons, le shell et l'installateur. Les applications (Moniteur, Réglages, Fichiers) auront chacune **leur propre dépôt**, pour être utilisables sur d'autres systèmes ; elles seront importées comme inputs du flake.
+
+```bash
+nix develop          # shell avec cargo, rust-analyzer, nixd
+nix flake check      # évalue toutes les machines + cargo test, clippy, fmt (aussi lancé par la CI)
 ```
 
 ---
 
 ## 🖥️ Machines (hosts)
 
-Le flake expose trois configurations, chacune adaptée à un usage précis :
+Le flake expose une configuration par machine du parc :
 
-| Host | Usage | Particularités |
-|---|---|---|
-| `workstation` | Poste principal | GPU Nvidia, gaming (Steam/Lutris/Bottles), dev, virtualisation QEMU |
-| `vm` | Machine virtuelle | Guest additions QEMU / Hyper-V / VMware / Spice, sans pilote GPU dédié |
-| `chromebook` | Chromebook converti | Partitionnement via **disko**, correctif audio SOF, firmware `MrChromebox` |
+| Host | Rôles | Matériel | Particularités |
+|---|---|---|---|
+| `workstation` | desktop | AMD + NVIDIA | Gaming (Steam/Lutris/Bottles), dev, virtualisation QEMU, kernel Zen |
+| `laptop` | desktop, laptop | AMD + NVIDIA | PRIME à activer dans `hosts/laptop/default.nix` une fois les bus ID relevés |
+| `chromebook` | desktop, laptop | Intel | Partitionnement via **disko**, correctif audio SOF, carte SD |
+| `server` | server, homelab | Intel | Sans interface graphique, SSH par clé |
+| `vm` | desktop | — | Guest additions QEMU / Hyper-V / VMware / Spice |
+
+> [!WARNING]
+> `laptop` et `server` ont un `hardware.nix` provisoire : lance `./install.sh` sur la machine pour générer le vrai avant le premier `nixos-rebuild`.
 
 Pour builder un host en particulier :
 
@@ -181,10 +216,10 @@ curl -L https://raw.githubusercontent.com/vabyz971/vabyzOS/main/install.sh | bas
 L'installateur (interface [`gum`](https://github.com/charmbracelet/gum), récupéré via nix, rien n'est installé) :
 
 1. clone le dépôt dans `~/vabyzOS` s'il n'existe pas ;
-2. détecte le matériel (portable, VM, GPU NVIDIA) ;
-3. propose de **reconfigurer une machine existante** ou d'en **créer une nouvelle** à partir d'un préréglage (workstation, laptop, vm, minimal) ;
-4. demande l'identité, la langue, le fuseau horaire et le clavier ;
-5. affiche la liste des modules système et home-manager à cocher (la description vient de la ligne `# desc:` en tête de chaque module) ;
+2. détecte le matériel (portable, VM, processeur, carte graphique) ;
+3. propose de **reconfigurer une machine existante** ou d'en **créer une nouvelle** à partir d'un préréglage (workstation, laptop, server, vm, minimal) ;
+4. demande l'identité, la langue, le fuseau horaire, le clavier, puis les **rôles** et le matériel (CPU, GPU détectés automatiquement) ;
+5. affiche les fonctionnalités en plus des rôles et les modules home-manager à cocher (la description vient de la ligne `# desc:` en tête de chaque fichier) ;
 6. configure le mot de passe :
    - **sops** : même mot de passe sur toutes tes machines (clé age requise, vérifiée avant d'aller plus loin) ;
    - **local** : mot de passe propre à la machine, hash stocké dans `/var/lib/vabyzos/password.hash`, jamais dans le dépôt ;

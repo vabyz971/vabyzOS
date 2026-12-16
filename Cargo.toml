@@ -1,0 +1,23 @@
+# Workspace Rust de vabyzOS : uniquement les briques du système (types partagés,
+# daemons, shell, installateur). Les applications (Moniteur, Réglages, Fichiers)
+# vivent dans leurs propres dépôts pour rester utilisables sur d'autres systèmes ;
+# elles dépendent de ces crates par Git et sont importées comme inputs du flake.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/vabyz971/vabyzOS"
+rust-version = "1.85"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+# Nom du workspace pour crane (nix/rust.nix)
+[workspace.metadata.crane]
+name = "vabyz"

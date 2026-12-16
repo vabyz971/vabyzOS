@@ -1,21 +1,6 @@
-# Helpers d'imports absolus depuis la racine du flake.
+# Lecture des machines du parc : hosts/<nom>/settings.nix → options vabyz.*.
 # Fichier statique (versionné) : les choix par machine sont dans hosts/<nom>/settings.nix.
 inputs: rec {
-  core = inputs.self + "/modules/core";
-  homeCore = inputs.self + "/home/core";
-
-  mod = name: inputs.self + "/modules/optional/${name}.nix";
-  mods = names: map mod names;
-
-  # Gère les fichiers .nix ET les dossiers (ex: home/optional/niri/).
-  homeMod =
-    name:
-    if builtins.pathExists (inputs.self + "/home/optional/${name}.nix") then
-      inputs.self + "/home/optional/${name}.nix"
-    else
-      inputs.self + "/home/optional/${name}";
-  homeMods = names: map homeMod names;
-
   # Valeurs par défaut des réglages d'une machine (surchargées par hosts/<nom>/settings.nix).
   defaultSettings = {
     username = "vabyz971";
@@ -25,11 +10,17 @@ inputs: rec {
     timezone = "America/Toronto";
     keyboardLayout = "fr,us";
     keyboardOptions = "grp:alt_shift_toggle";
-    isLaptop = false;
     # "sops"  : hash du mot de passe dans secrets/secrets.yaml (même mot de passe partout)
     # "local" : hash dans /var/lib/vabyzos/password.hash, écrit par install.sh (hors git)
     passwordMode = "sops";
-    modules = [ ];
+    # Rôles (modules/roles/) : desktop, laptop, server, homelab
+    roles = [ ];
+    # Matériel (modules/hardware/) : cpu = amd | intel | other ; gpu = nvidia | amd | intel | none
+    cpu = "other";
+    gpu = "none";
+    # Fonctionnalités en plus de celles des rôles (modules/features/)
+    features = [ ];
+    # Modules home-manager (home/optional/)
     homeModules = [ ];
   };
 
@@ -48,4 +39,30 @@ inputs: rec {
       hostName = "${hostname}-vabyz";
     }
     // import (inputs.self + "/hosts/${hostname}/settings.nix");
+
+  # Traduit un settings.nix (format simple, écrit par install.sh et plus tard par
+  # l'app Réglages) en options vabyz.*.
+  settingsModule =
+    s:
+    { lib, ... }:
+    {
+      networking.hostName = s.hostName;
+      vabyz = {
+        host.name = s.hostname;
+        user = {
+          name = s.username;
+          gitName = s.gitUsername;
+          inherit (s) gitEmail passwordMode homeModules;
+        };
+        inherit (s) locale timezone roles;
+        keyboard = {
+          layout = s.keyboardLayout;
+          options = s.keyboardOptions;
+        };
+        hardware = { inherit (s) cpu gpu; };
+        features = lib.genAttrs s.features (_: {
+          enable = true;
+        });
+      };
+    };
 }
