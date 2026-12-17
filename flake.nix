@@ -119,6 +119,11 @@
           inherit self pkgs;
           inherit (nixpkgs) lib;
         };
+        # Jalon 3 : tableau de bord du serveur (Homepage + Cockpit)
+        dashboard = import ./nix/tests/dashboard.nix {
+          inherit self pkgs;
+          inherit (nixpkgs) lib;
+        };
       };
 
       devShells.${system}.default = rust.devShell;
