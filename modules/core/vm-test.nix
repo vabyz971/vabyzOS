@@ -34,5 +34,7 @@ in
 
     # Pas de mise à jour automatique ni de nettoyage dans une VM jetable
     system.autoUpgrade.enable = lib.mkForce false;
+    # La VM de test garde la config construite localement (pas de déploiement depuis GitHub)
+    vabyz.features.comin.enable = lib.mkForce false;
   };
 }

@@ -35,6 +35,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Déploiement GitOps : chaque machine applique les commits poussés sur GitHub
+    comin = {
+      url = "github:nlewo/comin";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Compilation du workspace Cargo (crates/) avec Nix
     crane.url = "github:ipetkov/crane";
 
@@ -95,6 +101,11 @@
         };
         # Jalon 3 : Syncthing entre les machines du VPN
         sync = import ./nix/tests/sync.nix {
+          inherit self pkgs;
+          inherit (nixpkgs) lib;
+        };
+        # Jalon 3 : déploiement automatique depuis un dépôt Git
+        comin = import ./nix/tests/comin.nix {
           inherit self pkgs;
           inherit (nixpkgs) lib;
         };

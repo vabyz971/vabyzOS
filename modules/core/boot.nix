@@ -1,4 +1,4 @@
-{ config, ... }:
+{ config, lib, ... }:
 let
   cfg = config.vabyz;
 in
@@ -42,9 +42,11 @@ in
     "flakes"
   ];
 
-  # Update system
+  # Mises à jour : Comin (modules/features/comin.nix) sur toutes les machines.
+  # system.autoUpgrade ne sert plus que si Comin est désactivé.
+  vabyz.features.comin.enable = lib.mkDefault true;
   system.autoUpgrade = {
-    enable = true;
+    enable = !cfg.features.comin.enable;
     flake = "github:vabyz971/vabyzOS#${cfg.host.name}";
     flags = [
       "-L"

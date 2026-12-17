@@ -23,6 +23,14 @@
     };
   };
 
+  # Déploiement automatique (Comin) : chaque machine suit ce dépôt et applique
+  # les nouveaux commits de la branche. Pour essayer un changement sur une seule
+  # machine, pousser sur la branche testing-<machine> (ex : testing-chromebook).
+  deploy = {
+    url = "https://github.com/vabyz971/vabyzOS.git";
+    branch = "main";
+  };
+
   # Synchronisation de dossiers (Syncthing, par le VPN uniquement)
   sync = {
     # Identifiant Syncthing de chaque machine. Pour l'obtenir, sur la machine :

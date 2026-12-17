@@ -52,6 +52,8 @@ in
       };
       security.pki.certificateFiles = lib.optional online "${tlsCert}/cert.pem";
       system.autoUpgrade.enable = lib.mkForce false;
+      # Pas de déploiement depuis GitHub dans les VM de test (le test comin le réactive)
+      vabyz.features.comin.enable = lib.mkOverride 900 false;
       environment.systemPackages = [ pkgs.netcat ];
       virtualisation.memorySize = 2048;
     };
