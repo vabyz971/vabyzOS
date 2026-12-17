@@ -6,3 +6,4 @@ result-*
 
 # Rust
 /target/
+.nixos-test-history
