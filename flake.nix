@@ -93,6 +93,11 @@
           inherit (nixpkgs) lib;
           exposure = "online";
         };
+        # Jalon 3 : Syncthing entre les machines du VPN
+        sync = import ./nix/tests/sync.nix {
+          inherit self pkgs;
+          inherit (nixpkgs) lib;
+        };
       };
 
       devShells.${system}.default = rust.devShell;

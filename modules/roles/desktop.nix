@@ -6,17 +6,6 @@ let
   isLaptop = lib.elem "laptop" cfg.roles;
 in
 {
-  options.vabyz.desktop.compositor = lib.mkOption {
-    type = lib.types.enum [
-      "niri"
-      "hyprland"
-    ];
-    # niri reste le défaut tant que le shell vabyz n'est pas prêt (jalon 4) :
-    # la config Hyprland côté utilisateur (raccourcis, règles) reste à écrire.
-    default = "niri";
-    description = "Compositeur Wayland du rôle desktop.";
-  };
-
   config = lib.mkIf (lib.elem "desktop" cfg.roles) {
     vabyz.features = {
       fonts.enable = mkDefault true;
@@ -25,8 +14,9 @@ in
       zen-browser.enable = mkDefault true;
       noctalia.enable = mkDefault true;
       noctalia-greeter.enable = mkDefault true;
-      niri.enable = mkDefault (cfg.desktop.compositor == "niri");
-      hyprland.enable = mkDefault (cfg.desktop.compositor == "hyprland");
+      niri.enable = mkDefault true;
+      # Synchronisation des dossiers dès que la machine est dans le VPN du parc
+      syncthing.enable = mkDefault cfg.features.vpn.enable;
     };
 
     # Bluetooth

@@ -22,4 +22,23 @@
       dns.provider = "none";
     };
   };
+
+  # Synchronisation de dossiers (Syncthing, par le VPN uniquement)
+  sync = {
+    # Identifiant Syncthing de chaque machine. Pour l'obtenir, sur la machine :
+    #   syncthing device-id -C ~/.config/syncthing
+    # Une machine laissée vide est ignorée.
+    devices = {
+      workstation = "";
+      chromebook = "";
+      laptop = "";
+      server = "";
+    };
+
+    # Dossiers partagés (chemin relatif au dossier personnel).
+    # devices = [ ... ] pour limiter un dossier à certaines machines.
+    folders = {
+      documents.path = "Documents";
+    };
+  };
 }

@@ -55,6 +55,7 @@ inputs: rec {
     {
       networking.hostName = s.hostName;
       vabyz.network = fleet.network or { };
+      vabyz.sync = fleet.sync or { };
       vabyz = {
         host.name = s.hostname;
         user = {

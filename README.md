@@ -91,7 +91,7 @@ Une machine se décrit par ses **rôles** ; chaque rôle active un ensemble de f
 
 | Rôle | Ce qu'il apporte |
 |---|---|
-| `desktop` | Compositeur (Niri pour l'instant, Hyprland disponible via `vabyz.desktop.compositor`), Noctalia et son écran de connexion, polices, son PipeWire, Bluetooth, Zen, Flatpak |
+| `desktop` | Compositeur niri, Noctalia et son écran de connexion, polices, son PipeWire, Bluetooth, Zen, Flatpak |
 | `laptop` | Économie d'énergie Wi-Fi ; suppose `desktop` |
 | `server` | SSH par clé, pare-feu, pas de mise en veille |
 | `homelab` | Surveillance SMART des disques ; accueillera Headscale et le contrôleur du parc (jalon 2) ; suppose `server` |
