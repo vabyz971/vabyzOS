@@ -109,6 +109,11 @@
           inherit self pkgs;
           inherit (nixpkgs) lib;
         };
+        # Jalon 3 : surveillance du parc (Beszel)
+        monitoring = import ./nix/tests/monitoring.nix {
+          inherit self pkgs;
+          inherit (nixpkgs) lib;
+        };
       };
 
       devShells.${system}.default = rust.devShell;

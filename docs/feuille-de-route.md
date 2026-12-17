@@ -20,7 +20,7 @@ Le style visuel seul ne suffit pas à justifier une réécriture. Les jetons de 
 |---|---|---|---|
 | **1. Socle Nix** | Modules `vabyz.*`, rôles, matériel, fonctionnalités ; VM de test (`vvm`) | Toutes les machines s'évaluent ; tu vis sur vabyzOS | ✅ Fait |
 | **2. Réseau du parc** | Headscale sur le homelab, Tailscale partout, MagicDNS, pare-feu limité à `tailscale0`, mode `local` ou `online` dans `fleet.nix` | Toutes les machines se joignent par leur nom (`laptop.vabyz`), SSH seulement par le VPN | 🧪 Simulé en VM (tests `vpn-local` et `vpn-online`), en attente du mini PC |
-| **3. Parc assemblé** | Briques existantes, toutes limitées au VPN (détail ci-dessous) | Un commit poussé s'applique sur toutes les machines ; un fichier se synchronise ; une notification du téléphone arrive sur le PC | 🚧 En cours (Syncthing et Comin simulés) |
+| **3. Parc assemblé** | Briques existantes, toutes limitées au VPN (détail ci-dessous) | Un commit poussé s'applique sur toutes les machines ; un fichier se synchronise ; une notification du téléphone arrive sur le PC | 🚧 En cours (Syncthing, Comin et Beszel simulés) |
 | **4. Installation automatique** | nixos-anywhere + disko + nixos-facter ; `install.sh` propose le rôle, remplit `fleet.nix` (local ou online, fournisseur DNS) et enrôle la machine dans le VPN | Une nouvelle machine rejoint le parc sans édition manuelle, à part une confirmation | À faire |
 | **5. Premier outil Rust** | CLI `vabyz` et un `vabyz-fleetd` minimal : état du parc à partir des API de Headscale, Beszel et Comin | `vabyz status` liste toutes les machines, leur génération NixOS et leur état | À faire |
 | **6. Réglages « Mes appareils »** | Première app graphique (iced) : voir le parc, mettre à jour, revenir à une génération précédente, enrôler une machine ; écriture de `settings.nix` | Une option changée dans l'app est appliquée par `nixos-rebuild` | À faire |
@@ -41,7 +41,7 @@ Le style visuel seul ne suffit pas à justifier une réécriture. Les jetons de 
 | Téléphone compagnon | Tailscale, Syncthing et KDE Connect sur Android ou iOS | Aucun (phase « compagnon » du chapitre Mobile, avancée ici) |
 | Déploiement | **Comin** : chaque machine tire sa configuration du dépôt Git | `vabyz-fleetd` le pilotera (jalon 5) — ✅ Comin simulé en VM (`checks.comin`) |
 | Cache binaire | **harmonia** sur le homelab | Aucun |
-| Surveillance du parc | **Beszel** : un hub sur le homelab, un agent par machine | Moniteur natif, plus tard et seulement si nécessaire |
+| Surveillance du parc | **Beszel** : un hub sur le homelab, un agent par machine | Moniteur natif, plus tard et seulement si nécessaire — ✅ Beszel simulé en VM (`checks.monitoring`) |
 | Tableau de bord du serveur (« façon ZimaOS ») | **Cockpit** + **Homepage**, joignables seulement par le VPN | Interface servie par `vabyz-fleetd` |
 | Shell | **Noctalia** (déjà en place), couleurs matugen | `vabyz-shell`, plus tard et seulement si nécessaire |
 

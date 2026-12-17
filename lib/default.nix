@@ -57,6 +57,7 @@ inputs: rec {
       vabyz.network = fleet.network or { };
       vabyz.sync = fleet.sync or { };
       vabyz.deploy = fleet.deploy or { };
+      vabyz.monitoring = fleet.monitoring or { };
       vabyz = {
         host.name = s.hostname;
         user = {

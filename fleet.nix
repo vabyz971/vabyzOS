@@ -31,6 +31,21 @@
     branch = "main";
   };
 
+  # Surveillance du parc (Beszel) : tableau de bord sur http://server.vabyz:8090 (VPN)
+  monitoring = {
+    # Machines affichées dans le tableau de bord
+    hosts = [
+      "server"
+      "workstation"
+      "chromebook"
+      "laptop"
+    ];
+    # Clé publique du hub, à remplir après le premier démarrage du serveur :
+    #   sudo ssh-keygen -y -f /var/lib/beszel-hub/beszel_data/id_ed25519
+    # Vide : les agents ne sont pas lancés.
+    hubKey = "";
+  };
+
   # Synchronisation de dossiers (Syncthing, par le VPN uniquement)
   sync = {
     # Identifiant Syncthing de chaque machine. Pour l'obtenir, sur la machine :
