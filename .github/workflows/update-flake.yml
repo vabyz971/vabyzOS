@@ -1,0 +1,56 @@
+# Chaque lundi, met à jour flake.lock (nixpkgs, home-manager, niri...), vérifie
+# que tout le parc s'évalue et que les simulations passent, puis ouvre une pull
+# request. Une fois fusionnée dans main, Comin applique la mise à jour partout.
+#
+# La vérification est faite ici : une PR ouverte par une action ne déclenche
+# pas check.yml. Réglage GitHub nécessaire : Settings > Actions > General >
+# « Allow GitHub Actions to create and approve pull requests ».
+name: Mise à jour de flake.lock
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Activer KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: system-features = nixos-test benchmark big-parallel kvm
+      - name: nix flake update
+        run: nix flake update 2>&1 | tee /tmp/update.log
+      - name: nix flake check
+        run: nix flake check -L
+      - name: Résumé des changements
+        id: summary
+        run: |
+          {
+            echo 'body<<EOF'
+            echo 'Mise à jour automatique de flake.lock. nix flake check (machines + simulations en VM) est passé.'
+            echo
+            echo '```'
+            grep -E "^• Updated|→" /tmp/update.log || true
+            echo '```'
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+      - uses: peter-evans/create-pull-request@v8
+        with:
+          branch: update-flake-lock
+          title: "Mettre à jour flake.lock"
+          commit-message: "Mettre à jour flake.lock"
+          body: ${{ steps.summary.outputs.body }}
+          labels: dependencies
+          delete-branch: true

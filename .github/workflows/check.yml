@@ -13,9 +13,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Les simulations du parc (checks.vpn-*, sync, comin) lancent des VM : KVM nécessaire
+      - name: Activer KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
       - uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: system-features = nixos-test benchmark big-parallel kvm
       # Évalue nixosConfigurations.* (workstation, laptop, chromebook, server, vm)
-      # et construit checks.* (cargo test, clippy, fmt)
+      # et construit checks.* (cargo test, clippy, fmt, simulations en VM)
       - name: nix flake check
         run: nix flake check -L
       - name: Format Nix
