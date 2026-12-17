@@ -68,7 +68,7 @@ in
       };
       hosts = mkOption {
         type = types.listOf types.str;
-        default = [ ];
+        default = config.vabyz.fleet.machines;
         description = "Machines (noms dans hosts/) affichées dans le tableau de bord.";
       };
       port = mkOption {

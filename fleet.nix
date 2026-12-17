@@ -31,19 +31,30 @@
     branch = "main";
   };
 
+  # Machines du parc (noms dans hosts/) : surveillées par Beszel et construites
+  # par le serveur pour le cache binaire
+  machines = [
+    "server"
+    "workstation"
+    "chromebook"
+    "laptop"
+  ];
+
   # Surveillance du parc (Beszel) : tableau de bord sur http://server.vabyz:8090 (VPN)
   monitoring = {
-    # Machines affichées dans le tableau de bord
-    hosts = [
-      "server"
-      "workstation"
-      "chromebook"
-      "laptop"
-    ];
     # Clé publique du hub, à remplir après le premier démarrage du serveur :
     #   sudo ssh-keygen -y -f /var/lib/beszel-hub/beszel_data/id_ed25519
     # Vide : les agents ne sont pas lancés.
     hubKey = "";
+  };
+
+  # Cache binaire (harmonia) sur le serveur : http://server.vabyz:5000 (VPN).
+  # Les machines du VPN y téléchargent ce que le serveur a déjà construit.
+  cache = {
+    # Clé publique du cache, à remplir après le premier démarrage du serveur :
+    #   cat /var/lib/vabyz-cache/cache-key.pub
+    # Vide : les machines n'utilisent pas encore le cache.
+    publicKey = "";
   };
 
   # Synchronisation de dossiers (Syncthing, par le VPN uniquement)

@@ -114,6 +114,11 @@
           inherit self pkgs;
           inherit (nixpkgs) lib;
         };
+        # Jalon 3 : cache binaire du parc (harmonia)
+        cache = import ./nix/tests/cache.nix {
+          inherit self pkgs;
+          inherit (nixpkgs) lib;
+        };
       };
 
       devShells.${system}.default = rust.devShell;

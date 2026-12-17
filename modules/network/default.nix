@@ -14,6 +14,12 @@ in
     ./vpn-client.nix
   ];
 
+  options.vabyz.fleet.machines = mkOption {
+    type = types.listOf types.str;
+    default = [ ];
+    description = "Machines du parc (noms dans hosts/) : surveillées par Beszel, construites pour le cache.";
+  };
+
   options.vabyz.network = {
     baseDomain = mkOption {
       type = types.str;
