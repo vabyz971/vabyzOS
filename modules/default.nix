@@ -19,6 +19,7 @@ inputs:
     ./hardware
     ./roles
     ./features
+    ./network
   ];
 
   _module.args = {

@@ -12,7 +12,8 @@ in
   config = lib.mkIf config.vabyz.features.ssh.enable {
     services.openssh = {
       enable = true;
-      openFirewall = true;
+      # Avec le VPN, SSH n'est joignable que par tailscale0 (interface de confiance)
+      openFirewall = !config.vabyz.features.vpn.enable;
       settings = {
         PasswordAuthentication = false;
         KbdInteractiveAuthentication = false;

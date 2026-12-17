@@ -31,6 +31,13 @@ inputs: rec {
     ) (builtins.readDir (inputs.self + "/hosts"))
   );
 
+  # Réglages communs à tout le parc (fleet.nix) : réseau, homelab...
+  fleet =
+    if builtins.pathExists (inputs.self + "/fleet.nix") then
+      import (inputs.self + "/fleet.nix")
+    else
+      { };
+
   hostSettings =
     hostname:
     defaultSettings
@@ -47,6 +54,7 @@ inputs: rec {
     { lib, ... }:
     {
       networking.hostName = s.hostName;
+      vabyz.network = fleet.network or { };
       vabyz = {
         host.name = s.hostname;
         user = {

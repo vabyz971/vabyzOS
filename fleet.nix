@@ -1,0 +1,25 @@
+# Réglages communs à tout le parc (toutes les machines de hosts/).
+# Lu par lib/default.nix et appliqué aux options vabyz.network.* de chaque machine.
+# Plus tard, install.sh remplira ce fichier (mode local/online, fournisseur DNS...).
+{
+  network = {
+    # Noms MagicDNS des machines dans le VPN : <machine>.vabyz (ex : laptop.vabyz)
+    baseDomain = "vabyz";
+
+    homelab = {
+      # Machine du flake qui héberge Headscale (rôle homelab)
+      host = "server";
+
+      # "local"  : VPN joignable seulement à la maison, aucun port ouvert sur la box
+      # "online" : VPN joignable depuis Internet (domaine + ports 443/TCP et 3478/UDP)
+      exposure = "local";
+
+      # local  : IP (ou nom) du serveur sur le réseau local
+      # online : domaine public, ex : "hs.vabyzos.com"
+      address = "server-vabyz";
+
+      # DNS dynamique (online uniquement) : "none" ou "cloudflare"
+      dns.provider = "none";
+    };
+  };
+}

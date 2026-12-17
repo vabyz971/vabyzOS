@@ -1,9 +1,6 @@
-# desc: VPN Tailscale
-{ config, lib, ... }:
+# desc: VPN du parc (Tailscale vers le Headscale du homelab)
+# La configuration du client est dans modules/network/vpn-client.nix.
+{ lib, ... }:
 {
-  options.vabyz.features.vpn.enable = lib.mkEnableOption "VPN Tailscale";
-
-  config = lib.mkIf config.vabyz.features.vpn.enable {
-    services.tailscale.enable = true;
-  };
+  options.vabyz.features.vpn.enable = lib.mkEnableOption "VPN du parc (Tailscale vers Headscale)";
 }

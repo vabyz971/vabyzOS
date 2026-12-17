@@ -80,8 +80,20 @@
 
       packages.${system} = rust.packages;
 
-      # `nix flake check` : évalue toutes les machines et teste le workspace Rust
-      checks.${system} = rust.checks;
+      # `nix flake check` : évalue toutes les machines, teste le workspace Rust et simule le VPN
+      checks.${system} = rust.checks // {
+        # Simulation du réseau du parc (jalon 2) dans des VM sur un réseau interne
+        vpn-local = import ./nix/tests/vpn.nix {
+          inherit self pkgs;
+          inherit (nixpkgs) lib;
+          exposure = "local";
+        };
+        vpn-online = import ./nix/tests/vpn.nix {
+          inherit self pkgs;
+          inherit (nixpkgs) lib;
+          exposure = "online";
+        };
+      };
 
       devShells.${system}.default = rust.devShell;
 
