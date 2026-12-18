@@ -61,19 +61,20 @@
   # Synchronisation de dossiers (Syncthing, par le VPN uniquement)
   sync = {
     # Identifiant Syncthing de chaque machine. Pour l'obtenir, sur la machine :
-    #   syncthing device-id -C ~/.config/syncthing
+    #   syncthing device-id --home ~/.config/syncthing
+    #   (si syncthing n'est pas dans le PATH : nix run nixpkgs#syncthing -- device-id --home ~/.config/syncthing)
     # Une machine laissée vide est ignorée.
     devices = {
-      workstation = "";
-      chromebook = "";
+      workstation = "RDG5NBA-PMAB5U7-EUJZ7TO-C4DWEWJ-XC4U5NS-KOB4SCQ-OVZWC2L-AVJKTAH";
+      chromebook = "FJGYYVA-HNKBT62-DLD3VNA-7M2N2JT-SEDSZPH-B3UVZQC-64ECA5Q-NWVAOA7";
       laptop = "";
-      server = "";
+      server = "IX4ABVA-DVFYMCK-IHGOT4N-MNNWTTA-OAXEUD6-53CNNDX-CU7ZHS7-2DKJNQZ";
     };
 
     # Dossiers partagés (chemin relatif au dossier personnel).
     # devices = [ ... ] pour limiter un dossier à certaines machines.
     folders = {
-      documents.path = "Documents";
+      syncthing.path = "Syncthing";
     };
   };
 }
