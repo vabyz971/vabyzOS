@@ -46,7 +46,7 @@
     # Clé publique du hub, à remplir après le premier démarrage du serveur :
     #   sudo ssh-keygen -y -f /var/lib/beszel-hub/beszel_data/id_ed25519
     # Vide : les agents ne sont pas lancés.
-    hubKey = "";
+    hubKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFyQHeUR31Jjx4zYc0LTHyU1GwX9w3P1zTrlHczPaO2v";
   };
 
   # Cache binaire (harmonia) sur le serveur : http://server.vabyz:5000 (VPN).
@@ -55,7 +55,7 @@
     # Clé publique du cache, à remplir après le premier démarrage du serveur :
     #   cat /var/lib/vabyz-cache/cache-key.pub
     # Vide : les machines n'utilisent pas encore le cache.
-    publicKey = "";
+    publicKey = "server.vabyz-1:gpvqD8HUv14bkOwU1OiVPjRab9IbbIbLnhN1Uf7IoJs=";
   };
 
   # Synchronisation de dossiers (Syncthing, par le VPN uniquement)
