@@ -14,9 +14,10 @@
       # "online" : VPN joignable depuis Internet (domaine + ports 443/TCP et 3478/UDP)
       exposure = "local";
 
-      # local  : IP (ou nom) du serveur sur le réseau local
+      # local  : IP (ou nom) du serveur sur le réseau local. Ici le nom que le modem
+      #          enregistre tout seul pour chaque appareil (<hostName>.lan) : il suit l'IP.
       # online : domaine public, ex : "hs.vabyzos.com"
-      address = "server-vabyz";
+      address = "server-vabyz.lan";
 
       # DNS dynamique (online uniquement) : "none" ou "cloudflare"
       dns.provider = "none";

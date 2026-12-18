@@ -1,28 +1,26 @@
-# PROVISOIRE : permet d'évaluer la machine avant son installation.
-# À remplacer sur la machine par `./install.sh` (ou nixos-generate-config --show-hardware-config),
-# qui écrit les vrais disques et modules du noyau.
-{ lib, ... }:
+# Matériel du mini PC « server » : Intel Core i5-6500T, 8 Go, SSD SATA 256 Go, UEFI.
+# Généré par nixos-generate-config --no-filesystems (les disques sont décrits par disko,
+# dans default.nix).
 {
+  config,
+  lib,
+  modulesPath,
+  ...
+}:
+{
+  imports = [ (modulesPath + "/installer/scan/not-detected.nix") ];
+
   boot.initrd.availableKernelModules = [
-    "nvme"
     "xhci_pci"
     "ahci"
+    "usbhid"
     "usb_storage"
     "sd_mod"
   ];
+  boot.initrd.kernelModules = [ ];
   boot.kernelModules = [ "kvm-intel" ];
+  boot.extraModulePackages = [ ];
 
-  fileSystems."/" = lib.mkDefault {
-    device = "/dev/disk/by-label/nixos";
-    fsType = "ext4";
-  };
-
-  fileSystems."/boot" = lib.mkDefault {
-    device = "/dev/disk/by-label/boot";
-    fsType = "vfat";
-    options = [
-      "fmask=0077"
-      "dmask=0077"
-    ];
-  };
+  nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
+  hardware.cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
 }

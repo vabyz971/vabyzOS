@@ -4,8 +4,8 @@
 #   nix run .#checks.x86_64-linux.vpn-local.driverInteractive   (pour explorer les VM)
 #
 # Vérifie : Headscale démarre, les machines rejoignent le VPN avec une clé de
-# pré-autorisation, se joignent par leur nom MagicDNS, et SSH n'est joignable
-# que par le VPN (jamais par le réseau local).
+# pré-autorisation, se joignent par leur nom MagicDNS, et SSH d'un poste n'est
+# joignable que par le VPN (le serveur le garde aussi sur le réseau local).
 {
   self,
   pkgs,
@@ -37,7 +37,12 @@ pkgs.testers.runNixOSTest {
       ];
     };
     peer1 = machine "peer1" { vabyz.features.vpn.enable = true; };
-    peer2 = machine "peer2" { vabyz.features.vpn.enable = true; };
+    peer2 = machine "peer2" {
+      vabyz.features = {
+        vpn.enable = true;
+        ssh.enable = true;
+      };
+    };
   };
 
   testScript = ''
@@ -50,9 +55,12 @@ pkgs.testers.runNixOSTest {
         peer2.wait_until_succeeds("tailscale ping -c 1 server.vabyz", timeout=120)
         server.wait_until_succeeds("tailscale ping -c 1 peer1.vabyz", timeout=120)
 
-    with subtest("SSH du serveur : joignable par le VPN, fermé sur le réseau local"):
-        server_vpn_ip = server.succeed("tailscale ip -4").strip()
-        peer1.wait_until_succeeds(f"nc -z -w 3 {server_vpn_ip} 22", timeout=60)
-        peer1.fail("nc -z -w 3 server 22")
+    with subtest("SSH d'un poste : joignable par le VPN, fermé sur le réseau local"):
+        peer2_vpn_ip = peer2.succeed("tailscale ip -4").strip()
+        peer1.wait_until_succeeds(f"nc -z -w 3 {peer2_vpn_ip} 22", timeout=60)
+        peer1.fail("nc -z -w 3 peer2 22")
+
+    with subtest("SSH du serveur : reste joignable par le réseau local (secours si le VPN tombe)"):
+        peer1.wait_until_succeeds("nc -z -w 3 server 22", timeout=60)
   '';
 }
