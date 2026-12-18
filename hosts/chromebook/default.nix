@@ -112,7 +112,8 @@ in
   };
 
   disko.devices.disk.main = {
-    device = "/dev/mmcblk1";
+    # Identifiant fixe de l'eMMC (32 Go) : /dev/mmcblkN peut changer quand la carte SD est détectée.
+    device = "/dev/disk/by-id/mmc-DA4032_0x0d213243";
     type = "disk";
     content = {
       type = "gpt";

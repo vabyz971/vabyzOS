@@ -27,6 +27,7 @@
   features = [
     "yazi"
     "ssh"
+    "vpn"
   ];
 
   # Modules home-manager de home/optional/

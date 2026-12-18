@@ -1,6 +1,6 @@
 keys:
   - &primary age1eevyne6xh9mxk0asuk2wyymneesch4jmfwf7wlea2pq8tszxkp2sqcdw97
-  - &chromebook age1z79cv3n94xgktvfyrj29jvn74423722ar04qmxdh00ek6dxkesqszjz4rw
+  - &chromebook age1l9h968dg998gqganhmcv55wzppu3fe7u6qc9vngunqnt2kxp25ls4h8pk7
   - &server age17jwx0krquzd26c44lg6eppy0c0gnqfndw62g0p3kj6h5aur8ss4qlkcqpf
 
 creation_rules:
