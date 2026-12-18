@@ -17,15 +17,15 @@ LOCAL_HASH="/var/lib/vabyzos/password.hash"
 
 # Préréglages proposés pour une nouvelle machine : rôles (modules/roles/) et
 # fonctionnalités en plus de celles des rôles (modules/features/).
-# Le rôle desktop apporte déjà : fonts gnome-app pkgs-store zen-browser noctalia noctalia-greeter niri.
+# Le rôle desktop apporte déjà : fonts gnome-app pkgs-store zen-browser noctalia noctalia-greeter niri luciole.
 ROLES_workstation="desktop"
-PRESET_workstation="zen-kernel appimage vivaldi development docker game nautilus qemu openrgb vpn"
+PRESET_workstation="zen-kernel appimage vivaldi development docker game qemu openrgb vpn"
 ROLES_laptop="desktop laptop"
-PRESET_laptop="yazi"
+PRESET_laptop=""
 ROLES_server="server"
 PRESET_server=""
 ROLES_vm="desktop"
-PRESET_vm="appimage vivaldi nautilus vm-guest"
+PRESET_vm="appimage vivaldi vm-guest"
 ROLES_minimal="desktop"
 PRESET_minimal=""
 ALL_ROLES="desktop laptop server homelab"
@@ -273,9 +273,8 @@ ask_modules() {
     # Pré-sélection des modules home selon les modules système
     if [ "$IS_NEW" = true ]; then
         local m
-        # Le rôle desktop apporte niri et noctalia
-        in_list desktop "$S_ROLES" && S_HOMEMODULES+=" niri noctalia"
-        in_list nautilus "$S_MODULES" && S_HOMEMODULES+=" nautilus"
+        # Le rôle desktop apporte niri, noctalia et les dossiers XDG
+        in_list desktop "$S_ROLES" && S_HOMEMODULES+=" niri noctalia xdg-dirs"
         in_list qemu "$S_MODULES" && S_HOMEMODULES+=" virtmanager"
     fi
     step "Modules home-manager"

@@ -15,6 +15,8 @@ in
       noctalia.enable = mkDefault true;
       noctalia-greeter.enable = mkDefault true;
       niri.enable = mkDefault true;
+      # Gestionnaire de fichiers (provisoire, en attendant celui de vabyzOS)
+      luciole.enable = mkDefault true;
       # Portails XDG : partage d'écran, sélecteur de fichiers
       portals.enable = mkDefault true;
       # Synchronisation des dossiers dès que la machine est dans le VPN du parc

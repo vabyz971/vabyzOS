@@ -37,8 +37,7 @@ let
     };
 in
 {
-  # Allègement 64 Go : pas de nautilus (yazi), pas de fwupd.
-  programs.niri.useNautilus = lib.mkForce false;
+  # Allègement (eMMC 32 Go) : pas de fwupd.
   services.fwupd.enable = lib.mkForce false;
 
   # Carte SD 512 Go (label SD512, ext4) : stockage bulk, boot OK même absente.

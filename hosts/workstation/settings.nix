@@ -30,7 +30,6 @@
     "development"
     "docker"
     "game"
-    "nautilus"
     "qemu"
     "openrgb"
     "vpn"
@@ -40,7 +39,7 @@
   homeModules = [
     "niri"
     "noctalia"
-    "nautilus"
+    "xdg-dirs"
     "virtmanager"
   ];
 }

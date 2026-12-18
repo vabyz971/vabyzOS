@@ -25,7 +25,6 @@
 
   # Fonctionnalités en plus de celles des rôles (modules/features/)
   features = [
-    "yazi"
     "ssh"
     "vpn"
   ];
@@ -34,6 +33,6 @@
   homeModules = [
     "niri"
     "noctalia"
-    "nautilus"
+    "xdg-dirs"
   ];
 }

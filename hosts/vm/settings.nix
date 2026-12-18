@@ -26,7 +26,6 @@
   features = [
     "appimage"
     "vivaldi"
-    "nautilus"
     "vm-guest"
   ];
 
@@ -34,7 +33,7 @@
   homeModules = [
     "niri"
     "noctalia"
-    "nautilus"
+    "xdg-dirs"
     "virtmanager"
   ];
 }

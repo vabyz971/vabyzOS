@@ -18,10 +18,7 @@
       # --- Applications & Shell ---
       "Mod+Return".action.spawn = "ghostty";
       "Mod+Q".action.close-window = { };
-      "Mod+E".action.spawn = [
-        "nautilus"
-        "--new-window"
-      ];
+      "Mod+E".action.spawn = "luciole";
       "Mod+B".action.spawn = [
         "xdg-open"
         "https://"

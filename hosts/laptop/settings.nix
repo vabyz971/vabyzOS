@@ -25,13 +25,12 @@
 
   # Fonctionnalités en plus de celles des rôles (modules/features/)
   features = [
-    "nautilus"
   ];
 
   # Modules home-manager de home/optional/
   homeModules = [
     "niri"
     "noctalia"
-    "nautilus"
+    "xdg-dirs"
   ];
 }

@@ -29,6 +29,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     noctalia.url = "github:noctalia-dev/noctalia/cachix";
+    # Gestionnaire de fichiers Wayland de Noctalia (en attendant celui de vabyzOS)
+    luciole = {
+      url = "github:noctalia-dev/luciole";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
 
     # Déploiement GitOps : chaque machine applique les commits poussés sur GitHub
     comin = {
