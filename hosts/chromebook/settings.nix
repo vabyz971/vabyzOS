@@ -26,7 +26,6 @@
   # Fonctionnalités en plus de celles des rôles (modules/features/)
   features = [
     "yazi"
-    "blip"
     "ssh"
   ];
 

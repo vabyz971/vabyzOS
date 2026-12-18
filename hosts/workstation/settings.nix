@@ -33,7 +33,7 @@
     "nautilus"
     "qemu"
     "openrgb"
-    "blip"
+    "vpn"
   ];
 
   # Modules home-manager de home/optional/

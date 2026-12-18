@@ -19,9 +19,9 @@ LOCAL_HASH="/var/lib/vabyzos/password.hash"
 # fonctionnalités en plus de celles des rôles (modules/features/).
 # Le rôle desktop apporte déjà : fonts gnome-app pkgs-store zen-browser noctalia noctalia-greeter niri.
 ROLES_workstation="desktop"
-PRESET_workstation="zen-kernel appimage vivaldi development docker game nautilus qemu blip"
+PRESET_workstation="zen-kernel appimage vivaldi development docker game nautilus qemu openrgb vpn"
 ROLES_laptop="desktop laptop"
-PRESET_laptop="yazi blip"
+PRESET_laptop="yazi"
 ROLES_server="server"
 PRESET_server=""
 ROLES_vm="desktop"

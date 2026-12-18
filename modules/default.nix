@@ -12,7 +12,6 @@ inputs:
     inputs.disko.nixosModules.disko
     inputs.noctalia.nixosModules.default
     inputs.noctalia-greeter.nixosModules.default
-    inputs.blip.nixosModules.default
     inputs.comin.nixosModules.comin
 
     ./options.nix

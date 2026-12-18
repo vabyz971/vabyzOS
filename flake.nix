@@ -30,11 +30,6 @@
     };
     noctalia.url = "github:noctalia-dev/noctalia/cachix";
 
-    blip = {
-      url = "github:blip-net/nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     # Déploiement GitOps : chaque machine applique les commits poussés sur GitHub
     comin = {
       url = "github:nlewo/comin";
