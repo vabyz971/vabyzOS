@@ -122,13 +122,10 @@ pub fn fleet_status(config: &Config, local: MachineState) -> FleetStatus {
             .map(|name| {
                 let local = local.clone();
                 let node = nodes.get(name);
-                // Sans réponse de Headscale (nodes vide), on interroge quand même tout le monde
-                let skip = match node {
-                    _ if nodes.is_empty() => None,
-                    None => Some("pas dans le VPN"),
-                    Some(n) if !n.online => Some("hors ligne dans le VPN"),
-                    Some(_) => None,
-                };
+                // Sans réponse de Headscale (nodes vide), on interroge quand même tout le monde.
+                // On ne se fie pas à son champ « online » : Headscale 0.29 le renvoie à false
+                // pour des machines bien connectées. Seul l'agent fait foi.
+                let skip = (!nodes.is_empty() && node.is_none()).then_some("pas dans le VPN");
                 scope.spawn(move || {
                     if *name == config.name {
                         Ok(local)
@@ -157,7 +154,8 @@ pub fn fleet_status(config: &Config, local: MachineState) -> FleetStatus {
             };
             MachineReport {
                 in_vpn: node.is_some(),
-                online: node.is_some_and(|n| n.online),
+                // En ligne : l'agent a répondu, ou Headscale la voit connectée
+                online: state.is_some() || node.is_some_and(|n| n.online),
                 vpn_ip: node.and_then(|n| n.ip.clone()),
                 last_seen: node.and_then(|n| n.last_seen.clone()),
                 state,

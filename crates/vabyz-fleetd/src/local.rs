@@ -11,7 +11,8 @@ pub struct Paths<'a> {
     pub hostname: &'a Path,
     pub current_system: &'a Path,
     pub booted_system: &'a Path,
-    pub system_profile: &'a Path,
+    /// Dossier des profils système (`/nix/var/nix/profiles`).
+    pub profiles: &'a Path,
     pub uptime: &'a Path,
 }
 
@@ -21,18 +22,20 @@ impl Default for Paths<'static> {
             hostname: Path::new("/proc/sys/kernel/hostname"),
             current_system: Path::new("/run/current-system"),
             booted_system: Path::new("/run/booted-system"),
-            system_profile: Path::new("/nix/var/nix/profiles/system"),
+            profiles: Path::new("/nix/var/nix/profiles"),
             uptime: Path::new("/proc/uptime"),
         }
     }
 }
 
 pub fn machine_state(config: &Config, paths: &Paths) -> MachineState {
+    let active = generation(paths.profiles, paths.current_system);
     MachineState {
         name: config.name.clone(),
         hostname: read_trimmed(paths.hostname).unwrap_or_else(|| config.name.clone()),
         nixos_version: read_trimmed(&paths.current_system.join("nixos-version")),
-        generation: generation(paths.system_profile),
+        generation: active.as_ref().map(|(_, n)| *n),
+        profile: active.map(|(p, _)| p),
         reboot_required: reboot_required(paths.current_system, paths.booted_system),
         uptime_secs: uptime(paths.uptime),
         comin: config.comin_metrics.as_deref().and_then(comin),
@@ -45,14 +48,58 @@ fn read_trimmed(path: &Path) -> Option<String> {
     (!text.is_empty()).then(|| text.to_string())
 }
 
-/// `/nix/var/nix/profiles/system` → `system-42-link` → 42.
-pub fn generation(profile: &Path) -> Option<u32> {
-    let target = fs::read_link(profile).ok()?;
-    let name = target.file_name()?.to_str()?;
-    name.strip_prefix("system-")?
+/// `system-42-link` → 42 (pour le profil `system`).
+fn link_number(file: &str, profile: &str) -> Option<u32> {
+    file.strip_prefix(profile)?
+        .strip_prefix('-')?
         .strip_suffix("-link")?
         .parse()
         .ok()
+}
+
+/// Génération active : (profil, numéro).
+///
+/// `nixos-rebuild` et `nh` enregistrent le système dans le profil `system` ; Comin dans
+/// `system-profiles/comin`. On cherche la génération dont la cible est le système actif
+/// (`/run/current-system`) ; à défaut, la dernière du profil `system`.
+pub fn generation(profiles: &Path, current: &Path) -> Option<(String, u32)> {
+    let current = fs::canonicalize(current).ok();
+    let mut candidates = vec![(profiles.to_path_buf(), "system".to_string())];
+    if let Ok(entries) = fs::read_dir(profiles.join("system-profiles")) {
+        let mut names: Vec<String> = entries
+            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .filter(|n| !n.ends_with("-link"))
+            .collect();
+        names.sort();
+        candidates.extend(
+            names
+                .into_iter()
+                .map(|n| (profiles.join("system-profiles"), n)),
+        );
+    }
+
+    if let Some(current) = &current {
+        for (dir, profile) in &candidates {
+            let Ok(entries) = fs::read_dir(dir) else {
+                continue;
+            };
+            let mut found: Vec<u32> = entries
+                .filter_map(|e| {
+                    let e = e.ok()?;
+                    let n = link_number(e.file_name().to_str()?, profile)?;
+                    (fs::canonicalize(e.path()).ok()? == *current).then_some(n)
+                })
+                .collect();
+            found.sort();
+            if let Some(n) = found.last() {
+                return Some((profile.clone(), *n));
+            }
+        }
+    }
+
+    let head = fs::read_link(profiles.join("system")).ok()?;
+    let n = link_number(head.file_name()?.to_str()?, "system")?;
+    Some(("system".to_string(), n))
 }
 
 /// Le noyau, l'initrd ou les modules actifs ne sont pas ceux du démarrage.
@@ -104,10 +151,36 @@ mod tests {
     #[test]
     fn numero_de_generation() {
         let dir = tmp("gen");
-        let profile = dir.join("system");
-        symlink("system-42-link", &profile).unwrap();
-        assert_eq!(generation(&profile), Some(42));
-        assert_eq!(generation(&dir.join("absent")), None);
+        let profiles = dir.join("profiles");
+        fs::create_dir_all(profiles.join("system-profiles")).unwrap();
+        for sys in ["s41", "s42", "c5"] {
+            fs::create_dir_all(dir.join(sys)).unwrap();
+        }
+        symlink(dir.join("s41"), profiles.join("system-41-link")).unwrap();
+        symlink(dir.join("s42"), profiles.join("system-42-link")).unwrap();
+        symlink("system-42-link", profiles.join("system")).unwrap();
+        let cp = profiles.join("system-profiles");
+        symlink(dir.join("c5"), cp.join("comin-5-link")).unwrap();
+        symlink("comin-5-link", cp.join("comin")).unwrap();
+
+        // Système actif déployé par Comin
+        symlink(dir.join("c5"), dir.join("current-c")).unwrap();
+        assert_eq!(
+            generation(&profiles, &dir.join("current-c")),
+            Some(("comin".into(), 5))
+        );
+        // Retour à une génération précédente de nixos-rebuild
+        symlink(dir.join("s41"), dir.join("current-s")).unwrap();
+        assert_eq!(
+            generation(&profiles, &dir.join("current-s")),
+            Some(("system".into(), 41))
+        );
+        // Système inconnu (nixos-rebuild test) : dernière génération de system
+        assert_eq!(
+            generation(&profiles, &dir.join("absent")),
+            Some(("system".into(), 42))
+        );
+        assert_eq!(generation(&dir.join("vide"), &dir.join("absent")), None);
     }
 
     #[test]
@@ -136,7 +209,9 @@ mod tests {
         .unwrap();
         fs::write(dir.join("hostname"), "laptop-vabyz\n").unwrap();
         fs::write(dir.join("uptime"), "3600.52 7000.10\n").unwrap();
-        symlink("system-7-link", dir.join("system")).unwrap();
+        fs::create_dir_all(dir.join("profiles")).unwrap();
+        symlink(dir.join("current"), dir.join("profiles/system-7-link")).unwrap();
+        symlink("system-7-link", dir.join("profiles/system")).unwrap();
         let config = Config {
             name: "laptop".into(),
             port: 7070,
@@ -150,13 +225,14 @@ mod tests {
             hostname: &dir.join("hostname"),
             current_system: &dir.join("current"),
             booted_system: &dir.join("current"),
-            system_profile: &dir.join("system"),
+            profiles: &dir.join("profiles"),
             uptime: &dir.join("uptime"),
         };
         let s = machine_state(&config, &paths);
         assert_eq!(s.hostname, "laptop-vabyz");
         assert_eq!(s.nixos_version.as_deref(), Some("26.05.20261105.c56a87d"));
         assert_eq!(s.generation, Some(7));
+        assert_eq!(s.profile.as_deref(), Some("system"));
         assert_eq!(s.uptime_secs, Some(3600));
         assert!(!s.reboot_required);
         assert_eq!(s.comin, None);

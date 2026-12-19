@@ -165,9 +165,14 @@ fn render(fleet: &FleetStatus, color: bool) -> String {
                 s.and_then(|s| s.nixos_version.as_deref())
                     .map(|v| v.split('.').take(2).collect::<Vec<_>>().join("."))
                     .unwrap_or_else(|| "-".into()),
-                s.and_then(|s| s.generation)
-                    .map(|g| g.to_string())
-                    .unwrap_or_else(|| "-".into()),
+                s.and_then(|s| {
+                    let g = s.generation?;
+                    Some(match s.profile.as_deref() {
+                        Some("system") | None => g.to_string(),
+                        Some(p) => format!("{g} ({p})"),
+                    })
+                })
+                .unwrap_or_else(|| "-".into()),
                 s.and_then(|s| s.comin.as_ref())
                     .and_then(|c| c.short_commit().map(str::to_string))
                     .unwrap_or_else(|| "-".into()),
@@ -240,6 +245,7 @@ mod tests {
                         hostname: "server-vabyz".into(),
                         nixos_version: Some("26.05.20261105.c56a87d".into()),
                         generation: Some(12),
+                        profile: Some("comin".into()),
                         reboot_required: false,
                         uptime_secs: Some(3 * 86_400),
                         comin: Some(CominState {
@@ -272,6 +278,7 @@ mod tests {
         assert!(lines[1].contains("● ok"));
         assert!(lines[1].contains("26.05"));
         assert!(lines[1].contains("5fe1405"));
+        assert!(lines[1].contains("12 (comin)"));
         assert!(lines[1].contains("3 j"));
         assert!(lines[2].contains("○ hors VPN"));
         assert!(lines[2].contains("pas dans le VPN"));

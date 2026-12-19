@@ -62,8 +62,12 @@ pub struct MachineState {
     pub hostname: String,
     /// Version de NixOS (`/run/current-system/nixos-version`).
     pub nixos_version: Option<String>,
-    /// Numéro de la génération système active (`/nix/var/nix/profiles/system`).
+    /// Numéro de la génération système active, dans le profil [`MachineState::profile`].
     pub generation: Option<u32>,
+    /// Profil de cette génération : `system` (nixos-rebuild, nh) ou `comin` (déploiement
+    /// automatique, `/nix/var/nix/profiles/system-profiles/comin`).
+    #[serde(default)]
+    pub profile: Option<String>,
     /// Le noyau ou l'initrd actifs diffèrent de ceux du démarrage : redémarrer pour les appliquer.
     pub reboot_required: bool,
     /// Temps écoulé depuis le démarrage, en secondes.
@@ -248,6 +252,7 @@ comin_need_to_reboot 0
             hostname: "laptop-vabyz".into(),
             nixos_version: Some("26.05".into()),
             generation: Some(42),
+            profile: Some("system".into()),
             reboot_required: false,
             uptime_secs: Some(60),
             comin: Some(CominState::default()),
