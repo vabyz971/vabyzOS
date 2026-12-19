@@ -56,6 +56,7 @@
       echo '# vboot : Applique au prochain démarrage'
       echo '# vgens : Liste les générations du système'
       echo '# vtest : Applique sans créer de génération'
+      echo '# vabyz status : État de toutes les machines du parc'
       ";
     };
 

@@ -22,6 +22,8 @@ in
           inherit (hl) port;
           settings = {
             server_url = cfg.loginServer;
+            # Socket de la CLI ouvert au groupe headscale (vabyz-fleetd du hub : headscale nodes list)
+            unix_socket_permission = "0770";
             dns = {
               magic_dns = true;
               base_domain = cfg.baseDomain;

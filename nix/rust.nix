@@ -10,10 +10,23 @@ let
   # Dépendances compilées une fois et réutilisées par toutes les vérifications
   cargoArtifacts = craneLib.buildDepsOnly commonArgs;
 in
-{
+rec {
   packages = {
-    # Rien d'exécutable pour l'instant : vabyz-core est une bibliothèque.
-    # vabyz-sysd, vabyz-fleetd, vabyz-shell… s'ajouteront ici.
+    # CLI `vabyz` et démon `vabyz-fleetd` (jalon 5), compilés ensemble
+    vabyz = craneLib.buildPackage (
+      commonArgs
+      // {
+        inherit cargoArtifacts;
+        pname = "vabyz";
+        # Les tests sont lancés par checks.cargo-test
+        doCheck = false;
+        meta = {
+          description = "CLI et démon du parc vabyzOS";
+          mainProgram = "vabyz";
+        };
+      }
+    );
+    default = packages.vabyz;
   };
 
   checks = {

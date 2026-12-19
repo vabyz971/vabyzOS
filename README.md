@@ -84,7 +84,7 @@ vabyzOS/
 │   ├── server/        # Homelab (Intel, sans écran)
 │   └── vm/            # Machine virtuelle de test
 ├── home/              # Configuration Home Manager (lit les réglages via osConfig.vabyz)
-├── crates/            # Workspace Cargo : briques Rust du système (vabyz-core…)
+├── crates/            # Workspace Cargo : vabyz-core (types), vabyz-fleetd (démon), vabyz (CLI)
 ├── nix/
 │   ├── rust.nix       # Compilation du workspace avec crane
 │   └── tests/         # Tests en machines virtuelles (VPN, Syncthing, Comin, Beszel…)
@@ -114,7 +114,7 @@ Le flake expose aussi `nixosModules.default` : un autre flake peut importer vaby
 
 ### Rust et applications
 
-Le workspace Cargo (`crates/`) ne contient que les briques du système : types partagés (`vabyz-core`), puis les daemons, le shell et l'installateur. Les applications (Moniteur, Réglages, Fichiers) auront chacune **leur propre dépôt**, pour être utilisables sur d'autres systèmes ; elles seront importées comme inputs du flake.
+Le workspace Cargo (`crates/`) ne contient que les briques du système : types partagés (`vabyz-core`), le démon du parc (`vabyz-fleetd`) et la CLI (`vabyz`), puis plus tard le shell et l'installateur. Les applications (Moniteur, Réglages, Fichiers) auront chacune **leur propre dépôt**, pour être utilisables sur d'autres systèmes ; elles seront importées comme inputs du flake.
 
 ```bash
 nix develop          # shell avec cargo, rust-analyzer, nixd
@@ -158,6 +158,24 @@ Les réglages communs à toutes les machines sont dans [`fleet.nix`](fleet.nix) 
 | **Beszel** | Surveillance (CPU, RAM, disques, SMART) de tout le parc | Agent partout, tableau de bord sur `http://server.vabyz:8090` |
 | **harmonia** | Cache binaire : le serveur compile chaque nuit les systèmes du parc, les autres machines téléchargent au lieu de compiler | `http://server.vabyz:5000` |
 | **Homepage + Cockpit** | Page d'accueil du parc et administration du serveur | `http://server.vabyz` et `http://server.vabyz:9090` |
+| **vabyz-fleetd** | État de chaque machine (génération NixOS, déploiement, redémarrage à faire), assemblé par le serveur avec Headscale | Commande `vabyz status`, sur toute machine du VPN |
+
+### État du parc : `vabyz status`
+
+Exemple de sortie :
+
+```
+$ vabyz status
+MACHINE      ÉTAT        VPN         NIXOS  GÉN.  COMMIT   ALLUMÉE  REMARQUE
+server       ● ok        100.64.0.1  26.05  14    5fe1405  3 j
+workstation  ● ok        100.64.0.2  26.05  212   5fe1405  5 h
+chromebook   ● attention 100.64.0.3  26.05  9     5fe1405  2 j      redémarrage à faire
+laptop       ○ hors VPN  -           -      -     -        -        pas dans le VPN
+
+3/4 machines à jour · rapport de server
+```
+
+`vabyz status --json` donne le même rapport pour un script. C'est le premier outil Rust de vabyzOS (`crates/vabyz` et `crates/vabyz-fleetd`) ; l'app Réglages « Mes appareils » s'appuiera sur la même API.
 
 > [!NOTE]
 > Ces services ne sont joignables **que par le VPN** : leurs ports ne sont pas ouverts sur le réseau local, et SSH n'est accessible que par le VPN sur les postes (le serveur garde le SSH local pour ne jamais être injoignable).
@@ -357,6 +375,7 @@ Chaque service du parc est testé dans des **machines virtuelles NixOS** qui sim
 | `cache` | Une machine télécharge depuis le cache du serveur |
 | `dashboard` | Homepage et Cockpit répondent par le VPN, et refusent hors VPN |
 | `disk` | Partitionnement standard sur un disque vierge, en clair et chiffré (LUKS) |
+| `fleet` | `vabyz status` liste tout le parc depuis un poste ; machine éteinte ou jamais installée signalée |
 
 ```bash
 nix flake check                                  # tout : machines, tests VM, Rust

@@ -1,0 +1,17 @@
+[package]
+name = "vabyz"
+description = "CLI de vabyzOS : état du parc (vabyz status)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "vabyz"
+path = "src/main.rs"
+
+[dependencies]
+vabyz-core = { path = "../vabyz-core" }
+serde_json.workspace = true
+ureq = { version = "3", default-features = false, features = ["json"] }

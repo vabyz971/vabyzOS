@@ -129,6 +129,11 @@
           inherit self pkgs;
           inherit (nixpkgs) lib;
         };
+        # Jalon 5 : état du parc (vabyz-fleetd + vabyz status)
+        fleet = import ./nix/tests/fleet.nix {
+          inherit self pkgs;
+          inherit (nixpkgs) lib;
+        };
         # Jalon 4 : partitionnement standard (disko), en clair et chiffré
         disk = import ./nix/tests/disk.nix {
           inherit self pkgs;
