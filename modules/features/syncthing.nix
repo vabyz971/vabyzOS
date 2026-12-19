@@ -2,7 +2,12 @@
 # Les machines et les dossiers partagés sont déclarés dans fleet.nix (section sync).
 # Syncthing ne passe que par le VPN : pas de découverte globale, pas de relais,
 # chaque machine est jointe par son nom MagicDNS (<machine>.<baseDomain>).
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   inherit (lib) mkOption types;
   cfg = config.vabyz;
@@ -16,6 +21,21 @@ let
   # Machines concernées par un dossier (null = toutes)
   folderHosts = f: if f.devices == null then lib.attrNames cfg.sync.devices else f.devices;
   myFolders = lib.filterAttrs (_: f: lib.elem me (folderHosts f)) cfg.sync.folders;
+
+  # Certificat préparé par install.sh (installation à distance) : son identifiant est déjà
+  # dans fleet.nix, la machine est donc reconnue par le parc dès son premier démarrage.
+  seed = "/var/lib/vabyzos/syncthing";
+  configDir = "${home}/.config/syncthing";
+  installSeed = pkgs.writeShellScript "syncthing-seed" ''
+    if [ -f ${seed}/cert.pem ] && [ -f ${seed}/key.pem ] && [ ! -f ${configDir}/cert.pem ]; then
+      ${pkgs.coreutils}/bin/install -d -m 0700 -o ${user} -g ${
+        config.users.users.${user}.group
+      } ${configDir}
+      ${pkgs.coreutils}/bin/install -m 0600 -o ${user} -g ${config.users.users.${user}.group} \
+        ${seed}/cert.pem ${seed}/key.pem ${configDir}/
+    fi
+    ${pkgs.coreutils}/bin/rm -rf ${seed}
+  '';
 in
 {
   options.vabyz = {
@@ -69,7 +89,7 @@ in
       inherit user;
       group = config.users.users.${user}.group;
       dataDir = home;
-      configDir = "${home}/.config/syncthing";
+      inherit configDir;
       # fleet.nix fait foi : les ajouts faits dans l'interface web sont écrasés
       overrideDevices = true;
       overrideFolders = true;
@@ -104,5 +124,9 @@ in
       };
     };
     # Port 22000 : non ouvert, joignable seulement par tailscale0 (interface de confiance)
+
+    # Avant le premier démarrage : met en place le certificat préparé par install.sh
+    # (« + » : exécuté en root, le dossier personnel appartient à l'utilisateur)
+    systemd.services.syncthing.serviceConfig.ExecStartPre = lib.mkBefore [ "+${installSeed}" ];
   };
 }

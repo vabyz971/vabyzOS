@@ -76,8 +76,8 @@ vabyzOS/
 │   ├── network/       #   VPN du parc : Headscale (serveur) et Tailscale (clients)
 │   └── features/      #   une fonctionnalité = vabyz.features.<nom>.enable
 ├── hosts/             # Une machine = un dossier (détecté automatiquement par le flake)
-│   │                  #   settings.nix : rôles, matériel, fonctionnalités… (généré par install.sh)
-│   │                  #   hardware.nix : matériel · default.nix : réglages propres à la machine
+│   │                  #   settings.nix : rôles, matériel, fonctionnalités, disque… (généré par install.sh)
+│   │                  #   facter.json ou hardware.nix : matériel · default.nix : réglages propres (facultatif)
 │   ├── workstation/   # PC fixe (AMD + NVIDIA)
 │   ├── laptop/        # Portable 1 (AMD + NVIDIA)
 │   ├── chromebook/    # Portable 2 (Chromebook Intel)
@@ -131,8 +131,8 @@ Le flake expose une configuration par machine du parc :
 |---|---|---|---|
 | `workstation` | desktop | AMD + NVIDIA | Gaming (Steam/Lutris/Bottles), dev, Docker, QEMU, OpenRGB, kernel Zen, VPN |
 | `laptop` | desktop, laptop | AMD + NVIDIA | PRIME à activer dans `hosts/laptop/default.nix` une fois les bus ID relevés |
-| `chromebook` | desktop, laptop | Intel | Partitionnement **disko** (eMMC), correctif audio SOF, dossiers personnels sur carte SD, VPN |
-| `server` | server, homelab | Intel (mini PC) | Sans écran, partitionnement **disko**, installé avec nixos-anywhere ; héberge les services du parc |
+| `chromebook` | desktop, laptop | Intel | eMMC, correctif audio SOF, dossiers personnels sur carte SD, VPN |
+| `server` | server, homelab | Intel (mini PC) | Sans écran, installé avec nixos-anywhere ; héberge les services du parc |
 | `vm` | desktop | — | Guest additions QEMU / Hyper-V / VMware / Spice ; lancée avec `vvm` |
 
 > [!WARNING]
@@ -163,6 +163,8 @@ Les réglages communs à toutes les machines sont dans [`fleet.nix`](fleet.nix) 
 > Ces services ne sont joignables **que par le VPN** : leurs ports ne sont pas ouverts sur le réseau local, et SSH n'est accessible que par le VPN sur les postes (le serveur garde le SSH local pour ne jamais être injoignable).
 
 ### Ajouter une machine au VPN
+
+Une machine installée avec `./install.sh` en mode **à distance** rejoint le VPN et Syncthing toute seule (voir [Installation](#-installation)). Pour une machine déjà installée :
 
 1. Ajouter `"vpn"` aux fonctionnalités dans `hosts/<machine>/settings.nix`, puis appliquer.
 2. Sur le serveur, créer une clé d'accès :
@@ -279,21 +281,21 @@ L'installateur (interface [`gum`](https://github.com/charmbracelet/gum), récup�
    - **local** : mot de passe propre à la machine, hash stocké dans `/var/lib/vabyzos/password.hash`, jamais dans le dépôt ;
 7. écrit `hosts/<machine>/settings.nix` (+ `hardware.nix`), vérifie que la config s'évalue, puis lance `nixos-rebuild` (switch, boot, test ou rien) et propose un commit.
 
-### Option 2 — Installation à distance (nixos-anywhere)
+### Option 2 — Nouvelle machine à distance (recommandé)
 
-Pour une machine vierge démarrée sur la clé USB NixOS (c'est ainsi que le serveur et le Chromebook ont été installés). La machine doit avoir un partitionnement **disko** dans son `default.nix` ; **le disque est entièrement effacé**.
+Depuis une machine du parc, `./install.sh` → **« Installer une nouvelle machine à distance »**. La nouvelle machine est démarrée sur la [clé USB NixOS](https://nixos.org/download/) (mode UEFI), sur le même réseau. **Le disque choisi est entièrement effacé.**
 
-```bash
-# Clé age de la machine, à ajouter dans .sops.yaml puis : sops updatekeys secrets/secrets.yaml
-mkdir -p /tmp/files/var/lib/sops-nix
-age-keygen -o /tmp/files/var/lib/sops-nix/key.txt
+Le script :
 
-nix run github:nix-community/nixos-anywhere -- \
-  --flake .#ma-machine --target-host nixos@<ip> \
-  --extra-files /tmp/files --chown /var/lib/sops-nix 0:0
-```
+1. se connecte à la machine (`nixos@<ip>` ; sur la clé USB, donner d'abord un mot de passe temporaire avec `passwd`) ;
+2. détecte le matériel, liste les disques (la clé USB est exclue) et propose de **chiffrer le disque** (LUKS, proposé par défaut sur les portables) ;
+3. pose les mêmes questions que l'option 1 (identité, rôles, modules, mot de passe) ;
+4. relève le matériel avec **nixos-facter** (`hosts/<machine>/facter.json`) et écrit `settings.nix` avec le disque (`disk`, `encryptDisk`) ;
+5. prépare ses clés : clé **age** ajoutée à `.sops.yaml` (secrets rechiffrés), certificat **Syncthing** dont l'identifiant est ajouté à `fleet.nix`, clé d'accès **Headscale** à usage unique (mot de passe sudo du serveur demandé) ;
+6. ajoute la machine à `fleet.nix`, fait le commit et le **pousse** (Comin déploie ce qui est sur GitHub) ;
+7. demande de taper `EFFACER`, puis installe avec **nixos-anywhere** + **disko**.
 
-Pousse les changements (`.sops.yaml`, `secrets.yaml`) **avant** l'installation : Comin déploiera ce qui est sur GitHub. Supprime ensuite `/tmp/files`.
+Au premier démarrage, la machine rejoint le VPN, Syncthing la reconnaît, Beszel la surveille et Comin la tient à jour. Les clés privées ne passent que par un dossier temporaire, effacé à la fin.
 
 ### Option 3 — Manuelle
 
@@ -348,12 +350,13 @@ Chaque service du parc est testé dans des **machines virtuelles NixOS** qui sim
 
 | Test | Vérifie |
 |---|---|
-| `vpn-local`, `vpn-online` | Les machines rejoignent Headscale ; SSH joignable par le VPN mais pas par le réseau local |
-| `sync` | Un fichier créé sur une machine arrive sur les autres |
+| `vpn-local`, `vpn-online` | Les machines rejoignent Headscale (puis la clé d'accès est effacée) ; SSH joignable par le VPN mais pas par le réseau local |
+| `sync` | Un fichier créé sur une machine arrive sur les autres ; certificat préparé par `install.sh` |
 | `comin` | Une machine applique un nouveau commit poussé sur le dépôt |
 | `monitoring` | Les machines remontent dans Beszel |
 | `cache` | Une machine télécharge depuis le cache du serveur |
 | `dashboard` | Homepage et Cockpit répondent par le VPN, et refusent hors VPN |
+| `disk` | Partitionnement standard sur un disque vierge, en clair et chiffré (LUKS) |
 
 ```bash
 nix flake check                                  # tout : machines, tests VM, Rust

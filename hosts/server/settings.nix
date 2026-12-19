@@ -19,6 +19,11 @@
     "homelab"
   ];
 
+  # Disque effacé et partitionné par disko à l'installation (modules/core/disk.nix) :
+  # SSD SATA Micron 256 Go. Identifiant stable : ne dépend pas de l'ordre sda/sdb.
+  disk = "/dev/disk/by-id/ata-MTFDDAK256TBN-1AR1ZABHA_UFZMN01J772CNR";
+  encryptDisk = false;
+
   # Matériel (modules/hardware/)
   cpu = "intel";
   gpu = "none";

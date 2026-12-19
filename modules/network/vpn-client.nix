@@ -1,5 +1,10 @@
 # Client du VPN : activé par la fonctionnalité « vpn » (modules/features/vpn.nix).
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.vabyz.network;
 in
@@ -21,8 +26,10 @@ in
 
     # Sans clé (secret absent), ne pas tenter de connexion : sinon le service bascule en
     # connexion interactive et bloque jusqu'à son délai d'expiration (5 min)
-    systemd.services.tailscaled-autoconnect.unitConfig = lib.mkIf (cfg.authKeyFile != null) {
-      ConditionPathExists = cfg.authKeyFile;
+    # Une fois la machine dans le VPN, la clé (à usage unique) ne sert plus : on l'efface.
+    systemd.services.tailscaled-autoconnect = lib.mkIf (cfg.authKeyFile != null) {
+      unitConfig.ConditionPathExists = cfg.authKeyFile;
+      serviceConfig.ExecStartPost = "-${pkgs.coreutils}/bin/rm -f ${cfg.authKeyFile}";
     };
 
     # Tout ce qui arrive par le VPN est accepté ; les services (SSH, Syncthing, KDE Connect...)

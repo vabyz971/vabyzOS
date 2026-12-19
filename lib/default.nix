@@ -22,6 +22,11 @@ inputs: rec {
     features = [ ];
     # Modules home-manager (home/optional/)
     homeModules = [ ];
+    # Disque partitionné par disko à l'installation (modules/core/disk.nix) :
+    # "/dev/disk/by-id/…", ou null si la machine gère son partitionnement elle-même.
+    disk = null;
+    # Chiffrement LUKS de la partition racine (phrase de passe à chaque démarrage)
+    encryptDisk = false;
   };
 
   # Machines = dossiers de hosts/ contenant un settings.nix.
@@ -73,6 +78,10 @@ inputs: rec {
           options = s.keyboardOptions;
         };
         hardware = { inherit (s) cpu gpu; };
+        disk = {
+          device = s.disk;
+          encrypt = s.encryptDisk;
+        };
         features = lib.genAttrs s.features (_: {
           enable = true;
         });

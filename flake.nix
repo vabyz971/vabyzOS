@@ -65,17 +65,27 @@
       };
 
       # Une machine = un dossier hosts/<nom>/ avec settings.nix (généré par install.sh :
-      # rôles, matériel, fonctionnalités), hardware.nix et default.nix (réglages propres).
+      # rôles, matériel, fonctionnalités, disque) et, selon le cas :
+      # - facter.json  : matériel détecté par nixos-facter (installation par install.sh) ;
+      # - hardware.nix : matériel détecté par nixos-generate-config (machines plus anciennes) ;
+      # - default.nix  : réglages propres à la machine (facultatif).
       mkHost =
         hostname:
+        let
+          dir = ./hosts/${hostname};
+          optional = file: nixpkgs.lib.optional (builtins.pathExists (dir + "/${file}")) (dir + "/${file}");
+        in
         nixpkgs.lib.nixosSystem {
           modules = [
             { nixpkgs.hostPlatform = system; }
             self.nixosModules.default
             (helpers.settingsModule (helpers.hostSettings hostname))
-            ./hosts/${hostname}
-            ./hosts/${hostname}/hardware.nix
-          ];
+          ]
+          ++ optional "default.nix"
+          ++ optional "hardware.nix"
+          ++ nixpkgs.lib.optional (builtins.pathExists (dir + "/facter.json")) {
+            hardware.facter.reportPath = dir + "/facter.json";
+          };
         };
     in
     {
@@ -116,6 +126,11 @@
         };
         # Jalon 3 : cache binaire du parc (harmonia)
         cache = import ./nix/tests/cache.nix {
+          inherit self pkgs;
+          inherit (nixpkgs) lib;
+        };
+        # Jalon 4 : partitionnement standard (disko), en clair et chiffré
+        disk = import ./nix/tests/disk.nix {
           inherit self pkgs;
           inherit (nixpkgs) lib;
         };

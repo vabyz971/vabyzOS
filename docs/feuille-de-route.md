@@ -19,9 +19,9 @@ Le style visuel seul ne suffit pas à justifier une réécriture. Les jetons de 
 | Jalon | Contenu | Critère de fin | État |
 |---|---|---|---|
 | **1. Socle Nix** | Modules `vabyz.*`, rôles, matériel, fonctionnalités ; VM de test (`vvm`) | Toutes les machines s'évaluent ; tu vis sur vabyzOS | ✅ Fait |
-| **2. Réseau du parc** | Headscale sur le homelab, Tailscale partout, MagicDNS, pare-feu limité à `tailscale0`, mode `local` ou `online` dans `fleet.nix` | Toutes les machines se joignent par leur nom (`laptop.vabyz`), SSH seulement par le VPN | 🧪 Simulé en VM (tests `vpn-local` et `vpn-online`), en attente du mini PC |
-| **3. Parc assemblé** | Briques existantes, toutes limitées au VPN (détail ci-dessous) | Un commit poussé s'applique sur toutes les machines ; un fichier se synchronise ; une notification du téléphone arrive sur le PC | 🚧 En cours (tout simulé en VM sauf KDE Connect, en attente) |
-| **4. Installation automatique** | nixos-anywhere + disko + nixos-facter ; `install.sh` propose le rôle, remplit `fleet.nix` (local ou online, fournisseur DNS) et enrôle la machine dans le VPN | Une nouvelle machine rejoint le parc sans édition manuelle, à part une confirmation | À faire |
+| **2. Réseau du parc** | Headscale sur le homelab, Tailscale partout, MagicDNS, pare-feu limité à `tailscale0`, mode `local` ou `online` dans `fleet.nix` | Toutes les machines se joignent par leur nom (`laptop.vabyz`), SSH seulement par le VPN | ✅ En service : serveur (mini PC), PC et Chromebook dans le VPN (mode `local`) |
+| **3. Parc assemblé** | Briques existantes, toutes limitées au VPN (détail ci-dessous) | Un commit poussé s'applique sur toutes les machines ; un fichier se synchronise ; une notification du téléphone arrive sur le PC | ✅ En service (Syncthing, Comin, Beszel, harmonia, tableau de bord) ; KDE Connect en attente |
+| **4. Installation automatique** | nixos-anywhere + disko + nixos-facter ; `install.sh` propose le rôle, remplit `fleet.nix` (local ou online, fournisseur DNS) et enrôle la machine dans le VPN | Une nouvelle machine rejoint le parc sans édition manuelle, à part une confirmation | 🧪 Écrit et simulé en VM (`checks.disk`, clé VPN, certificat Syncthing) ; premier essai réel : le laptop |
 | **5. Premier outil Rust** | CLI `vabyz` et un `vabyz-fleetd` minimal : état du parc à partir des API de Headscale, Beszel et Comin | `vabyz status` liste toutes les machines, leur génération NixOS et leur état | À faire |
 | **6. Réglages « Mes appareils »** | Première app graphique (iced) : voir le parc, mettre à jour, revenir à une génération précédente, enrôler une machine ; écriture de `settings.nix` | Une option changée dans l'app est appliquée par `nixos-rebuild` | À faire |
 | **7. v0.1 publique** | Image ISO, documentation, site `vabyzos.com`, dons | Une autre personne installe vabyzOS en suivant la documentation | À faire |
@@ -60,6 +60,7 @@ L'apprentissage de Rust se fait toujours sur un périmètre modeste : une CLI qu
 ## Décisions prises
 
 - **Compositeur : niri.** vabyzOS reste sur niri (décembre 2026). Hyprland n'est plus prévu, y compris pour un futur `vabyz-shell`.
+- **Installation (jalon 4) :** lancée depuis une machine du parc vers une machine démarrée sur la clé USB NixOS (pas d'ISO vabyzOS avant le jalon 7). Chiffrement LUKS au choix par machine (proposé sur les portables). Le mode `online` et les fournisseurs DNS sont repoussés : le parc reste en mode `local` pour l'instant.
 
 ## Décisions à revoir
 

@@ -110,35 +110,6 @@ in
     ];
   };
 
-  disko.devices.disk.main = {
-    # Identifiant fixe de l'eMMC (32 Go) : /dev/mmcblkN peut changer quand la carte SD est détectée.
-    device = "/dev/disk/by-id/mmc-DA4032_0x0d213243";
-    type = "disk";
-    content = {
-      type = "gpt";
-      partitions = {
-        ESP = {
-          type = "EF00";
-          size = "500M";
-          content = {
-            type = "filesystem";
-            format = "vfat";
-            mountpoint = "/boot";
-            mountOptions = [ "umask=0077" ];
-          };
-        };
-        root = {
-          size = "100%";
-          content = {
-            type = "filesystem";
-            format = "ext4";
-            mountpoint = "/";
-          };
-        };
-      };
-    };
-  };
-
   # Pour l'audio SOF sur Chromebooks, adapté de https://github.com/WeirdTreeThing/chromebook-linux-audio
   # Expose les profils UCM du Chromebook à ALSA/PipeWire (cf. nixbook upstream).
   environment.sessionVariables.ALSA_CONFIG_UCM2 = "${chromebook-ucm-conf}/share/alsa/ucm2";

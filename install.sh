@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # vabyzOS — installateur interactif
-# Applique la config sur un NixOS DÉJÀ installé : crée ou reconfigure une
-# machine (hosts/<nom>/settings.nix), choisit les modules, gère le mot de passe,
-# puis lance nixos-rebuild.
+# Deux modes :
+# - cette machine : applique la config sur un NixOS DÉJÀ installé (crée ou
+#   reconfigure hosts/<nom>/settings.nix, puis lance nixos-rebuild) ;
+# - à distance : installe une nouvelle machine démarrée sur la clé USB NixOS
+#   (nixos-facter + disko + nixos-anywhere). Le disque choisi est effacé. Le script
+#   prépare ses clés (sops, Syncthing, VPN), l'ajoute à fleet.nix, pousse le commit,
+#   puis l'installe : elle rejoint le parc dès son premier démarrage.
 # ==============================================================================
 # shellcheck disable=SC2034  # PRESET_* sont lus via ${!var} dans load_defaults
 set -euo pipefail
@@ -50,10 +54,11 @@ step() {
 
 # Récupère les outils via nix (rien n'est installé sur le système)
 load_tools() {
-    echo "Préparation des outils (gum, jq, git, sops, age, mkpasswd)..."
+    echo "Préparation des outils (gum, jq, git, sops, age, mkpasswd, awk)..."
     local paths p
     paths=$("${NIX[@]}" build --no-link --print-out-paths \
-        nixpkgs#gum nixpkgs#jq nixpkgs#git nixpkgs#sops nixpkgs#age nixpkgs#mkpasswd) ||
+        nixpkgs#gum nixpkgs#jq nixpkgs#git nixpkgs#sops nixpkgs#age nixpkgs#mkpasswd \
+        nixpkgs#gawk) ||
         die "Impossible de récupérer les outils avec nix (connexion internet ?)"
     for p in $paths; do
         [ -d "$p/bin" ] && PATH="$p/bin:$PATH"
@@ -103,32 +108,45 @@ locate_repo() {
 
 # ==================== Détection matérielle ====================
 
-detect_hardware() {
-    DETECT_LAPTOP=false
-    compgen -G "/sys/class/power_supply/BAT*" >/dev/null && DETECT_LAPTOP=true
-
-    DETECT_VIRT=$(systemd-detect-virt 2>/dev/null || true)
-    [ "$DETECT_VIRT" = "none" ] && DETECT_VIRT=""
-
-    # Processeur
-    DETECT_CPU=other
-    grep -q AuthenticAMD /proc/cpuinfo 2>/dev/null && DETECT_CPU=amd
-    grep -q GenuineIntel /proc/cpuinfo 2>/dev/null && DETECT_CPU=intel
-
+# Affiche le matériel sous forme CLE=valeur. Autonome (pas de gum) : exécuté aussi
+# sur la machine distante par ssh (voir remote_detect).
+detect_raw() {
+    local laptop=false virt cpu=other gpu=none dev vendor uefi=false
+    compgen -G "/sys/class/power_supply/BAT*" >/dev/null && laptop=true
+    virt=$(systemd-detect-virt 2>/dev/null || true)
+    [ "$virt" = "none" ] && virt=""
+    grep -q AuthenticAMD /proc/cpuinfo 2>/dev/null && cpu=amd
+    grep -q GenuineIntel /proc/cpuinfo 2>/dev/null && cpu=intel
     # Carte graphique (classe PCI 0x03xxxx = affichage). NVIDIA l'emporte sur l'intégré.
-    DETECT_GPU=none
-    local dev vendor
     for dev in /sys/bus/pci/devices/*; do
         [[ "$(cat "$dev/class" 2>/dev/null)" == 0x03* ]] || continue
         vendor=$(cat "$dev/vendor" 2>/dev/null)
         case $vendor in
-            0x10de) DETECT_GPU=nvidia ;;
-            0x1002) [ "$DETECT_GPU" = nvidia ] || DETECT_GPU=amd ;;
-            0x8086) [ "$DETECT_GPU" = none ] && DETECT_GPU=intel ;;
+            0x10de) gpu=nvidia ;;
+            0x1002) [ "$gpu" = nvidia ] || gpu=amd ;;
+            0x8086) [ "$gpu" = none ] && gpu=intel ;;
         esac
     done
-    [ -n "$DETECT_VIRT" ] && DETECT_GPU=none
+    [ -n "$virt" ] && gpu=none
+    [ -d /sys/firmware/efi ] && uefi=true
+    printf '%s\n' "DETECT_LAPTOP=$laptop" "DETECT_VIRT=$virt" "DETECT_CPU=$cpu" \
+        "DETECT_GPU=$gpu" "DETECT_UEFI=$uefi"
+}
 
+# Lit la sortie de detect_raw sans l'exécuter (elle peut venir d'une autre machine)
+read_detect() {
+    local k v
+    while IFS='=' read -r k v; do
+        case $k in
+            DETECT_LAPTOP | DETECT_VIRT | DETECT_CPU | DETECT_GPU | DETECT_UEFI)
+                printf -v "$k" '%s' "$v"
+                ;;
+        esac
+    done
+}
+
+detect_hardware() {
+    read_detect < <(detect_raw)
     info "Portable : $DETECT_LAPTOP · VM : ${DETECT_VIRT:-non} · CPU : $DETECT_CPU · GPU : $DETECT_GPU"
 }
 
@@ -181,9 +199,13 @@ load_defaults() {
         S_PASSMODE=$(get passwordMode)
         S_MODULES=$(getl features)
         S_HOMEMODULES=$(getl homeModules)
+        S_DISK=$(get disk)
+        S_ENCRYPT=$(jq -r '.encryptDisk // false' <<<"$json")
     else
         S_HOSTNAME="${HOST}-vabyz"
         S_USER=$USER
+        S_DISK=""
+        S_ENCRYPT=false
         S_GITNAME=$(git config --global user.name 2>/dev/null || echo "$USER")
         S_GITMAIL=$(git config --global user.email 2>/dev/null || true)
         S_LOCALE=${LANG:-fr_FR.UTF-8}
@@ -220,7 +242,7 @@ ask_identity() {
     ask S_KB "Disposition clavier (ex: fr,us)" "$S_KB" '^[a-z]+(,[a-z]+)*$'
     ask S_KBOPT "Options clavier XKB" "$S_KBOPT"
 
-    if [ "$S_USER" != "$USER" ]; then
+    if [ "$REMOTE" = false ] && [ "$S_USER" != "$USER" ]; then
         warn "Les utilisateurs sont gérés par la config (mutableUsers = false) :"
         warn "« $USER » sera supprimé au profit de « $S_USER »."
         gum confirm "Continuer avec « $S_USER » ?" --default=false || exit 0
@@ -366,6 +388,17 @@ nix_list() {
     for m in $1; do printf '    "%s"\n' "$m"; done
 }
 
+# Lignes disk / encryptDisk de settings.nix (seulement si disko gère le disque)
+disk_settings() {
+    [ -n "$S_DISK" ] || return 0
+    cat <<EOF
+  # Disque effacé et partitionné par disko à l'installation (modules/core/disk.nix)
+  disk = "$S_DISK";
+  encryptDisk = $S_ENCRYPT;
+
+EOF
+}
+
 write_settings() {
     mkdir -p "hosts/$HOST"
     cat >"hosts/$HOST/settings.nix" <<EOF
@@ -389,6 +422,7 @@ write_settings() {
 $(nix_list "$S_ROLES")
   ];
 
+$(disk_settings)
   # Matériel (modules/hardware/)
   cpu = "$S_CPU";
   gpu = "$S_GPU";
@@ -405,7 +439,7 @@ $(nix_list "$S_HOMEMODULES")
 }
 EOF
 
-    if [ ! -f "hosts/$HOST/default.nix" ]; then
+    if [ "$REMOTE" = false ] && [ ! -f "hosts/$HOST/default.nix" ]; then
         cat >"hosts/$HOST/default.nix" <<EOF
 # Réglages propres à « $HOST » (rôles et fonctionnalités sont choisis dans settings.nix)
 { ... }:
@@ -433,8 +467,12 @@ write_hardware() {
 
 show_summary() {
     step "Récapitulatif"
+    local disk_line=""
+    [ "$REMOTE" = true ] &&
+        disk_line="Disque       : $S_DISK (EFFACÉ)$([ "$S_ENCRYPT" = true ] && echo " · chiffré")"
     gum style --border rounded --padding "0 2" --border-foreground 39 \
         "Machine      : $HOST $([ "$IS_NEW" = true ] && echo "(nouvelle)")" \
+        ${disk_line:+"$disk_line"} \
         "Hostname     : $S_HOSTNAME" \
         "Utilisateur  : $S_USER" \
         "Git          : $S_GITNAME <$S_GITMAIL>" \
@@ -477,6 +515,295 @@ apply() {
     fi
 }
 
+# ==================== Installation à distance ====================
+
+TMP_DIR=""
+cleanup() { [ -z "$TMP_DIR" ] || rm -rf "$TMP_DIR"; }
+trap cleanup EXIT
+
+choose_mode() {
+    REMOTE=false
+    local mode
+    mode=$(gum choose --header "Que veux-tu faire ?" --label-delimiter "|" \
+        "Configurer cette machine (NixOS déjà installé)|local" \
+        "Installer une nouvelle machine à distance (clé USB NixOS, disque effacé)|remote") || exit 1
+    [ "$mode" = remote ] && REMOTE=true
+    return 0
+}
+
+# Connexion à la machine démarrée sur la clé USB NixOS (utilisateur nixos)
+remote_connect() {
+    step "Machine à installer"
+    [ -f "$HOME/.ssh/id_ed25519.pub" ] || [ -f "$HOME/.ssh/id_rsa.pub" ] ||
+        die "Aucune clé SSH dans ~/.ssh : crée-en une avec ssh-keygen -t ed25519."
+    ask TARGET "Adresse de la machine (IP ou nom, ex: 192.168.1.50)" "" '^[A-Za-z0-9.:-]+$'
+    SSH=(ssh -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$TMP_DIR/known_hosts"
+        -o ConnectTimeout=10 "nixos@$TARGET")
+
+    if ! "${SSH[@]}" -o BatchMode=yes true 2>/dev/null; then
+        info "Sur la machine, donne un mot de passe temporaire à l'utilisateur nixos : passwd"
+        gum confirm "C'est fait ?" || exit 0
+        ssh-copy-id -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$TMP_DIR/known_hosts" \
+            "nixos@$TARGET" || die "Connexion SSH impossible à nixos@$TARGET."
+    fi
+    "${SSH[@]}" -o BatchMode=yes 'mountpoint -q /iso' 2>/dev/null ||
+        die "$TARGET n'est pas démarrée sur la clé USB NixOS (pas de /iso) : rien ne sera effacé."
+    ok "Connecté à nixos@$TARGET (clé USB NixOS)"
+}
+
+remote_detect() {
+    read_detect < <("${SSH[@]}" bash -s <<<"$(declare -f detect_raw); detect_raw")
+    [ "$DETECT_UEFI" = true ] ||
+        die "La machine a démarré en mode BIOS : vabyzOS s'installe en UEFI (réglage du firmware)."
+    info "Portable : $DETECT_LAPTOP · VM : ${DETECT_VIRT:-non} · CPU : $DETECT_CPU · GPU : $DETECT_GPU"
+}
+
+# Liste les disques de la machine distante : « libellé|chemin stable » (sans la clé USB)
+# shellcheck disable=SC2016  # script exécuté sur la machine distante
+REMOTE_DISKS='
+usb=$(lsblk -no PKNAME "$(findmnt -no SOURCE /iso)" 2>/dev/null)
+for d in /sys/block/*; do
+    n=${d##*/}
+    case $n in loop* | ram* | zram* | sr* | dm-* | md* | *boot* | *rpmb) continue ;; esac
+    [ "$n" = "$usb" ] && continue
+    size=$(cat "$d/size")
+    [ "$size" -gt 0 ] || continue
+    id="" fallback=""
+    for l in /dev/disk/by-id/*; do
+        [ "$(readlink -f "$l")" = "/dev/$n" ] || continue
+        case ${l##*/} in
+            *-part*) ;;
+            wwn-* | nvme-eui.* | nvme-nvme.*) fallback=$l ;;
+            *) id=$l ;;
+        esac
+    done
+    id=${id:-${fallback:-/dev/$n}}
+    model=$(cat "$d/device/model" 2>/dev/null | tr -s " " | sed "s/ *$//")
+    echo "$n · $((size * 512 / 1000000000)) Go · ${model:-?}|$id"
+done'
+
+remote_disk() {
+    step "Disque"
+    local disks
+    disks=$("${SSH[@]}" bash -s <<<"$REMOTE_DISKS") || die "Lecture des disques impossible."
+    [ -n "$disks" ] || die "Aucun disque trouvé sur la machine (hors clé USB)."
+    S_DISK=$(gum choose --header "Disque à EFFACER pour installer vabyzOS" --label-delimiter "|" \
+        <<<"$disks") || exit 1
+    case $S_DISK in
+        /dev/disk/by-id/*) ;;
+        *) warn "Pas d'identifiant stable pour ce disque : $S_DISK peut changer d'un démarrage à l'autre." ;;
+    esac
+
+    local default=false
+    [ "$DETECT_LAPTOP" = true ] && default=true
+    S_ENCRYPT=false
+    if gum confirm "Chiffrer le disque (LUKS) ? La phrase de passe sera demandée à chaque démarrage." \
+        --default=$default; then
+        S_ENCRYPT=true
+    fi
+    ok "Disque : $S_DISK$([ "$S_ENCRYPT" = true ] && echo " (chiffré)")"
+}
+
+remote_facter() {
+    step "Matériel détaillé (nixos-facter)"
+    mkdir -p "hosts/$HOST"
+    # shellcheck disable=SC2016  # développé sur la machine distante
+    "${SSH[@]}" 'if command -v nixos-facter >/dev/null; then sudo nixos-facter
+        else sudo nix --extra-experimental-features "nix-command flakes" run nixpkgs#nixos-facter; fi' \
+        >"$TMP_DIR/facter.json" || die "nixos-facter a échoué."
+    jq -e '.version' "$TMP_DIR/facter.json" >/dev/null || die "Rapport nixos-facter illisible."
+    mv "$TMP_DIR/facter.json" "hosts/$HOST/facter.json"
+    # facter.json remplace l'ancien hardware.nix (qui pouvait déclarer d'autres partitions)
+    [ -f "hosts/$HOST/hardware.nix" ] && git rm -q -f "hosts/$HOST/hardware.nix"
+    ok "hosts/$HOST/facter.json écrit"
+}
+
+# Phrase de passe LUKS : fichier temporaire transmis à disko, jamais copié sur la machine
+remote_disk_key() {
+    [ "$S_ENCRYPT" = true ] || return 0
+    local p1 p2
+    while true; do
+        p1=$(gum input --password --header "Phrase de passe du disque (au démarrage)") || exit 1
+        p2=$(gum input --password --header "Confirmer la phrase de passe") || exit 1
+        [ ${#p1} -ge 8 ] && [ "$p1" = "$p2" ] && break
+        warn "Trop courte (8 caractères minimum) ou différente, recommence."
+    done
+    printf '%s' "$p1" >"$TMP_DIR/disk.key"
+}
+
+# Mot de passe : sops (clé age propre à la machine) ou local (hash déposé sur la machine)
+remote_password() {
+    step "Mot de passe"
+    local l_sops="sops  — même mot de passe que tes autres machines (nouvelle clé age pour celle-ci)"
+    local l_local="local — mot de passe propre à cette machine, stocké hors du dépôt"
+    S_PASSMODE=$(gum choose --header "Source du mot de passe" --label-delimiter "|" \
+        "$l_sops|sops" "$l_local|local") || exit 1
+
+    if [ "$S_PASSMODE" = sops ]; then
+        sops -d --extract "[\"secret\"][\"users\"][\"$S_USER\"]" secrets/secrets.yaml >/dev/null 2>&1 ||
+            die "Ta clé age (~/.config/sops/age/keys.txt) ne déchiffre pas secrets/secrets.yaml : impossible d'ajouter la machine."
+        mkdir -p "$TMP_DIR/files/var/lib/sops-nix"
+        age-keygen -o "$TMP_DIR/files/var/lib/sops-nix/key.txt" 2>/dev/null
+        chmod 600 "$TMP_DIR/files/var/lib/sops-nix/key.txt"
+        AGE_PUB=$(age-keygen -y "$TMP_DIR/files/var/lib/sops-nix/key.txt")
+        ok "Clé age de la machine : $AGE_PUB"
+    else
+        local p1 p2
+        while true; do
+            p1=$(gum input --password --header "Mot de passe pour $S_USER") || exit 1
+            p2=$(gum input --password --header "Confirmer le mot de passe") || exit 1
+            [ -n "$p1" ] && [ "$p1" = "$p2" ] && break
+            warn "Vide ou différent, recommence."
+        done
+        mkdir -p "$TMP_DIR/files/var/lib/vabyzos"
+        printf '%s' "$p1" | mkpasswd -m yescrypt -s >"$TMP_DIR/files${LOCAL_HASH}"
+        chmod 600 "$TMP_DIR/files${LOCAL_HASH}"
+    fi
+}
+
+# Ajoute (ou remplace) la clé age de la machine dans .sops.yaml, puis rechiffre les secrets
+add_sops_recipient() {
+    [ "$S_PASSMODE" = sops ] || return 0
+    if grep -q "&$HOST age1" .sops.yaml; then
+        sed -i "s|&$HOST age1[a-z0-9]*|\&$HOST $AGE_PUB|" .sops.yaml
+    else
+        sed -i "/^keys:/a\\  - \&$HOST $AGE_PUB" .sops.yaml
+        # après le dernier destinataire « - *nom » de creation_rules
+        awk -v line="          - *$HOST" '
+            NR == FNR { if ($0 ~ /^ *- \*/) last = FNR; next }
+            { print } FNR == last { print line }' .sops.yaml .sops.yaml >"$TMP_DIR/sops.yaml"
+        cat "$TMP_DIR/sops.yaml" >.sops.yaml
+    fi
+    sops updatekeys -y secrets/secrets.yaml >/dev/null 2>&1 || die "sops updatekeys a échoué."
+    ok ".sops.yaml mis à jour, secrets rechiffrés pour $HOST"
+}
+
+eval_host() { "${NIX[@]}" eval --raw ".#nixosConfigurations.$HOST.config.$1" 2>/dev/null; }
+
+# fleet.nix : ajoute la machine à la liste du parc
+fleet_add_machine() {
+    grep -qE "^  machines = \[.*\"$HOST\"" fleet.nix && return 0
+    sed -i "s|^\(  machines = \[.*\) \];|\1 \"$HOST\" ];|" fleet.nix
+    grep -qE "^  machines = \[.*\"$HOST\"" fleet.nix || warn "Ajoute \"$HOST\" à machines dans fleet.nix."
+}
+
+# Syncthing : certificat généré ici, identifiant écrit dans fleet.nix avant l'installation
+remote_syncthing() {
+    [ "$(eval_host vabyz.features.syncthing.enable)" = true ] || return 0
+    local home="$TMP_DIR/syncthing" id
+    "${NIX[@]}" run nixpkgs#syncthing -- generate --home="$home" >/dev/null 2>&1 ||
+        die "Génération du certificat Syncthing impossible."
+    id=$("${NIX[@]}" run nixpkgs#syncthing -- device-id --home="$home")
+    mkdir -p "$TMP_DIR/files/var/lib/vabyzos/syncthing"
+    cp "$home/cert.pem" "$home/key.pem" "$TMP_DIR/files/var/lib/vabyzos/syncthing/"
+    chmod 600 "$TMP_DIR/files/var/lib/vabyzos/syncthing/"*.pem
+    if grep -qE "^      $HOST = \"" fleet.nix; then
+        sed -i "s|^      $HOST = \"[^\"]*\";|      $HOST = \"$id\";|" fleet.nix
+    else
+        sed -i "/^    devices = {$/a\\      $HOST = \"$id\";" fleet.nix
+    fi
+    ok "Syncthing : $id ajouté à fleet.nix"
+}
+
+# VPN : clé d'accès à usage unique créée sur le serveur Headscale, déposée sur la machine
+remote_vpn() {
+    [ "$(eval_host vabyz.features.vpn.enable)" = true ] || return 0
+    local hl base server pw users uid count key
+    hl=$(eval_host vabyz.network.homelab.host)
+    if [ "$hl" = "$HOST" ]; then
+        info "Cette machine est le serveur Headscale : elle rejoindra son propre VPN à la main (voir README)."
+        return 0
+    fi
+    base=$(eval_host vabyz.network.baseDomain)
+    server="$hl.$base"
+    ssh -o BatchMode=yes -o ConnectTimeout=5 "$USER@$server" true 2>/dev/null ||
+        server=$(eval_host vabyz.network.homelab.address)
+    step "VPN (Headscale sur $server)"
+    pw=$(gum input --password --header "Mot de passe sudo de $USER sur $server") || exit 1
+    users=$(printf '%s\n' "$pw" | ssh -o ConnectTimeout=10 "$USER@$server" \
+        'sudo -S -p "" headscale users list -o json') || die "Lecture des utilisateurs Headscale impossible."
+    count=$(jq 'length' <<<"$users")
+    if [ "$count" -eq 1 ]; then
+        uid=$(jq -r '.[0].id' <<<"$users")
+    else
+        uid=$(jq -r '.[] | "\(.name)|\(.id)"' <<<"$users" |
+            gum choose --header "Utilisateur Headscale" --label-delimiter "|") || exit 1
+    fi
+    key=$(printf '%s\n' "$pw" | ssh -o ConnectTimeout=10 "$USER@$server" \
+        "sudo -S -p '' headscale preauthkeys create --user $uid --expiration 1h -o json" |
+        jq -r '.key') || die "Création de la clé VPN impossible."
+    [ -n "$key" ] && [ "$key" != null ] || die "Clé VPN vide."
+    mkdir -p "$TMP_DIR/files/var/lib/vabyzos"
+    printf '%s' "$key" >"$TMP_DIR/files/var/lib/vabyzos/vpn-authkey"
+    chmod 600 "$TMP_DIR/files/var/lib/vabyzos/vpn-authkey"
+    ok "Clé VPN prête (usage unique, valable 1 h)"
+}
+
+# Commit + push : Comin déploie ce qui est sur GitHub, la machine doit y être avant d'exister
+remote_commit() {
+    step "Publication"
+    local files=("hosts/$HOST" fleet.nix .sops.yaml secrets/secrets.yaml)
+    git add -- "${files[@]}"
+    git status --short -- "${files[@]}"
+    gum confirm "Créer le commit et le pousser (git push) ? Nécessaire avant l'installation." ||
+        die "Annulé avant l'installation : les fichiers sont modifiés mais rien n'est effacé."
+    git -c user.name="$S_GITNAME" -c user.email="$S_GITMAIL" \
+        commit -q -m "hosts/$HOST: nouvelle machine via install.sh" -- "${files[@]}"
+    git push || die "git push a échoué : pousse le commit, puis relance l'installation."
+    ok "Commit poussé"
+}
+
+remote_install() {
+    step "Installation"
+    local confirm
+    confirm=$(gum input --header "Tape EFFACER pour effacer $S_DISK sur $TARGET et installer $HOST") || exit 1
+    [ "$confirm" = EFFACER ] || die "Annulé : rien n'a été effacé."
+
+    local args=(--flake ".#$HOST" --target-host "nixos@$TARGET"
+        --ssh-option "UserKnownHostsFile=$TMP_DIR/known_hosts")
+    if [ -d "$TMP_DIR/files" ]; then
+        args+=(--extra-files "$TMP_DIR/files")
+        [ -d "$TMP_DIR/files/var/lib/sops-nix" ] && args+=(--chown /var/lib/sops-nix 0:0)
+        [ -d "$TMP_DIR/files/var/lib/vabyzos" ] && args+=(--chown /var/lib/vabyzos 0:0)
+    fi
+    [ "$S_ENCRYPT" = true ] && args+=(--disk-encryption-keys /tmp/vabyz-disk.key "$TMP_DIR/disk.key")
+    "${NIX[@]}" run nixpkgs#nixos-anywhere -- "${args[@]}" ||
+        die "nixos-anywhere a échoué, voir les logs ci-dessus."
+    ok "$HOST est installée et redémarre"
+    [ -f "$TMP_DIR/files/var/lib/vabyzos/vpn-authkey" ] &&
+        info "Elle rejoindra le VPN toute seule : ssh $S_USER@$HOST.$(eval_host vabyz.network.baseDomain)"
+    return 0
+}
+
+remote_main() {
+    TMP_DIR=$(mktemp -d)
+    chmod 700 "$TMP_DIR"
+    remote_connect
+    remote_detect
+    select_host
+    load_defaults
+    S_CPU=$DETECT_CPU
+    S_GPU=$DETECT_GPU
+    remote_disk
+    ask_identity
+    ask_modules
+    remote_password
+    show_summary
+    remote_disk_key
+    remote_facter
+    write_settings
+    git add "hosts/$HOST"
+    fleet_add_machine
+    "${NIX[@]}" eval --raw ".#nixosConfigurations.$HOST.config.system.build.toplevel.drvPath" >/dev/null ||
+        die "La configuration ne s'évalue pas : corrige hosts/$HOST puis relance."
+    ok "Configuration valide"
+    add_sops_recipient
+    remote_syncthing
+    remote_vpn
+    remote_commit
+    remote_install
+}
+
 # ==================== Main ====================
 
 main() {
@@ -487,9 +814,15 @@ main() {
     load_tools
     clear
     gum style --border double --padding "0 2" --border-foreground 39 --bold \
-        "🚀 vabyzOS — installateur" "Configuration d'un NixOS déjà installé"
+        "🚀 vabyzOS — installateur" "Configurer cette machine ou en installer une nouvelle"
 
     locate_repo
+    choose_mode
+    if [ "$REMOTE" = true ]; then
+        remote_main
+        ok "Terminé !"
+        return 0
+    fi
     detect_hardware
     select_host
     load_defaults

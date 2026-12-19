@@ -99,10 +99,11 @@ in
 
     authKeyFile = mkOption {
       type = types.nullOr types.str;
-      default = null;
+      default = "/var/lib/vabyzos/vpn-authkey";
       description = ''
-        Clé de pré-autorisation Headscale (fichier, ex : secret sops). Si elle est fournie,
-        la machine rejoint le VPN toute seule au démarrage.
+        Clé de pré-autorisation Headscale (fichier). S'il existe au démarrage, la machine
+        rejoint le VPN toute seule, puis le fichier est supprimé. install.sh l'y dépose
+        lors d'une installation à distance (clé à usage unique, valable 1 h).
       '';
     };
   };

@@ -2,6 +2,7 @@
 {
   imports = [
     ./boot.nix
+    ./disk.nix
     ./services.nix
     ./sops.nix
     ./users.nix

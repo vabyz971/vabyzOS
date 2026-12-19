@@ -19,6 +19,11 @@
     "laptop"
   ];
 
+  # Disque effacé et partitionné par disko à l'installation (modules/core/disk.nix) :
+  # eMMC 32 Go. Identifiant fixe : /dev/mmcblkN peut changer quand la carte SD est détectée.
+  disk = "/dev/disk/by-id/mmc-DA4032_0x0d213243";
+  encryptDisk = false;
+
   # Matériel (modules/hardware/)
   cpu = "intel";
   gpu = "intel";

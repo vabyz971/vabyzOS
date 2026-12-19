@@ -3,7 +3,8 @@
 #
 # Vérifie : un fichier créé dans ~/Documents d'une machine arrive sur les autres
 # par le VPN, une suppression est propagée mais gardée dans .stversions, et le
-# port Syncthing n'est pas joignable par le réseau local.
+# port Syncthing n'est pas joignable par le réseau local. peer2 reçoit son certificat
+# comme une machine installée par install.sh (dossier /var/lib/vabyzos/syncthing).
 {
   self,
   pkgs,
@@ -35,14 +36,30 @@ let
   syncMachine =
     name: extra:
     machine name {
-      imports = [ extra ];
+      imports = [
+        extra
+        (
+          if name == "peer2" then
+            {
+              # peer2 : certificat déposé comme le fait install.sh (installation à distance)
+              systemd.tmpfiles.rules = [
+                "d /var/lib/vabyzos/syncthing 0700 root root -"
+                "C /var/lib/vabyzos/syncthing/cert.pem 0600 root root - ${certs}/${name}/cert.pem"
+                "C /var/lib/vabyzos/syncthing/key.pem 0600 root root - ${certs}/${name}/key.pem"
+              ];
+            }
+          else
+            {
+              services.syncthing = {
+                cert = "${certs}/${name}/cert.pem";
+                key = "${certs}/${name}/key.pem";
+              };
+            }
+        )
+      ];
       vabyz.sync = {
         devices = lib.genAttrs names deviceId;
         folders.documents.path = "Documents";
-      };
-      services.syncthing = {
-        cert = "${certs}/${name}/cert.pem";
-        key = "${certs}/${name}/key.pem";
       };
     };
 in
@@ -81,6 +98,11 @@ pkgs.testers.runNixOSTest {
             m.wait_for_unit("syncthing.service")
             m.wait_for_unit("syncthing-init.service")
             m.wait_until_succeeds("test -e ${docs}/.stfolder", timeout=60)
+
+    with subtest("peer2 utilise le certificat préparé, puis l'efface"):
+        peer2.succeed("test ! -e /var/lib/vabyzos/syncthing")
+        peer2.succeed("test $(stat -c %U /home/${user}/.config/syncthing/cert.pem) = ${user}")
+        peer2.succeed("cmp ${certs}/peer2/cert.pem /home/${user}/.config/syncthing/cert.pem")
 
     with subtest("Un fichier créé sur peer1 arrive sur peer2 et le serveur"):
         peer1.succeed("su ${user} -c 'echo bonjour > ${docs}/hello.txt'")

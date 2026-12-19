@@ -75,5 +75,9 @@ in
             m.systemctl("restart tailscaled-autoconnect.service")
         for m in ${machines}:
             m.wait_until_succeeds("tailscale status --peers=false | grep -q '100\\.'", timeout=120)
+
+    with subtest("La clé d'accès est effacée une fois la machine dans le VPN"):
+        for m in ${machines}:
+            m.wait_until_fails("test -e ${authKeyFile}", timeout=30)
   '';
 }
