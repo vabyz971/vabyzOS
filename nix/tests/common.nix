@@ -38,6 +38,8 @@ in
         network = {
           baseDomain = "vabyz";
           inherit authKeyFile;
+          # Surveillance du VPN plus rapide que sur le parc (120 s) pour le test
+          watchdogSeconds = 60;
           homelab = {
             inherit exposure;
             address = "server"; # nom de la VM serveur sur le réseau interne
@@ -54,7 +56,10 @@ in
       system.autoUpgrade.enable = lib.mkForce false;
       # Pas de déploiement depuis GitHub dans les VM de test (le test comin le réactive)
       vabyz.features.comin.enable = lib.mkOverride 900 false;
-      environment.systemPackages = [ pkgs.netcat ];
+      environment.systemPackages = [
+        pkgs.netcat
+        pkgs.jq
+      ];
       virtualisation.memorySize = 2048;
     };
 

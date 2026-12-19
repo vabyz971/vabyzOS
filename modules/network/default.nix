@@ -97,6 +97,15 @@ in
       description = "Adresse de Headscale utilisée par les clients Tailscale.";
     };
 
+    watchdogSeconds = mkOption {
+      type = types.ints.positive;
+      default = 120;
+      description = ''
+        Durée (secondes) au-delà de laquelle un client coupé du serveur Headscale redémarre
+        tailscaled (voir vabyz-vpn-watchdog dans vpn-client.nix).
+      '';
+    };
+
     authKeyFile = mkOption {
       type = types.nullOr types.str;
       default = "/var/lib/vabyzos/vpn-authkey";

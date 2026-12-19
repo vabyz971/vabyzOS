@@ -62,5 +62,18 @@ pkgs.testers.runNixOSTest {
 
     with subtest("SSH du serveur : reste joignable par le réseau local (secours si le VPN tombe)"):
         peer1.wait_until_succeeds("nc -z -w 3 server 22", timeout=60)
+
+    with subtest("Redémarrage de Headscale (mise à jour par Comin) : reconnexion sans intervention"):
+        # Mode local : les clients se bloquent sur le port 443 ; la surveillance (60 s dans
+        # ce test) redémarre tailscaled, qui se reconnecte sur le port 80.
+        # Mode online (HTTPS) : ils se reconnectent seuls.
+        server.systemctl("restart headscale.service")
+        for m in [server, peer1, peer2]:
+            m.wait_until_succeeds("tailscale status --json | jq -e '.Self.Online == true'", timeout=300)
+        peer1.wait_until_succeeds("tailscale ping -c 1 peer2.vabyz", timeout=120)
+        # Mode local : c'est bien la surveillance qui a débloqué les clients
+        ${lib.optionalString (
+          exposure == "local"
+        ) ''server.succeed("journalctl -u vabyz-vpn-watchdog | grep -q 'redémarrage de tailscaled'")''}
   '';
 }
